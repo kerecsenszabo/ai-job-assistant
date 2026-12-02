@@ -227,8 +227,7 @@ def test_dynamic_schemas_require_exact_targets_and_citations(setup):
     summaries = schema["properties"]["summary_sentences"]
     assert summaries["maxItems"] == 6
     assert set(summaries["items"]["properties"]["source_ids"]["items"]["enum"]) == {
-        *IDS,
-        "summary/0",
+        *IDS
     }
     review = calls[1][1]["format"]["properties"]["verdicts"]
     assert review["required"] == IDS

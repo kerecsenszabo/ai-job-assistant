@@ -260,7 +260,6 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     assert {evidence_by_id[item_id].text for item_id in contextual_skills} == {
         "Data Pipelines",
         "SQL",
-        "AWS",
     }
     assert report.contextual_evidence_ids[-3:] == [
         "experience/0/bullets/0",

@@ -35,8 +35,8 @@ A job description or profile changes emphasis, never candidate facts.
    context for unmatched roles. Job-specific CVs use up to 14 skills and a
    recency-aware bullet budget of 5/4/3/2 for the newest through oldest roles.
 4. A job-targeted summary leads with the strongest supported requirements and is
-   limited to roughly 45-65 words. Selected bullets and the summary may be
-   rewritten with source citations.
+   normally about 45-100 words. Selected bullets and the summary may be rewritten
+   with source citations.
    Unsupported numbers, terms, ownership, scale, or prototype-to-production
    upgrades are rejected. Unsafe wording falls back to the original and is
    recorded in the report.

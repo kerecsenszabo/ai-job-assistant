@@ -40,7 +40,11 @@ def mechanical_rejection(sentence: DraftSentence, sources: list[EvidenceItem]) -
         return "New numerical claims absent from cited evidence: " + ", ".join(
             sorted(new_numbers)
         )
-    terms = unsupported_terms(sentence.text, source)
+    terms = [
+        term
+        for term in unsupported_terms(sentence.text, source)
+        if term.casefold() not in {"i", "me", "my", "mine", "we", "us", "our", "ours"}
+    ]
     if terms:
         return "Named terms absent from cited evidence: " + ", ".join(terms)
     if sentence.target_id != "summary":
@@ -105,11 +109,9 @@ def _targeted_summary_rejection(
 ) -> str:
     if not job_specific or not summaries:
         return ""
-    if len(summaries) > 3:
-        return "Job-specific summary must contain at most three sentences."
+    if len(summaries) > 4:
+        return "Job-specific summary must contain at most four sentences."
     proposed = " ".join(sentence.text for sentence in summaries)
-    if len(proposed.split()) > 65:
-        return "Job-specific summary must contain at most 65 words."
     if normalized(proposed) == normalized(original):
         return "Job-specific summary repeated the source summary unchanged."
     if all(set(sentence.source_ids) <= {"summary/0"} for sentence in summaries):
@@ -253,12 +255,16 @@ def rewrite(
     effective_context = target_context or description
     originals = {item.id: item for item in report.evidence}
     targets = [item for item in selected if item.section == "experience"]
+    summary_evidence = list(selected)
+    if description is None:
+        summary_evidence += [
+            item for item in report.evidence if item.section == "summary"
+        ]
     data = {
         "job_description": description,
         "target_context": target_context,
         "bullet_targets": [item.model_dump() for item in targets],
-        "summary_evidence": [item.model_dump() for item in selected]
-        + [item.model_dump() for item in report.evidence if item.section == "summary"],
+        "summary_evidence": [item.model_dump() for item in summary_evidence],
     }
     job_specific_summary = description is not None
     if job_specific_summary:
@@ -313,30 +319,43 @@ def rewrite(
             summary_instruction = "Return an empty summary_sentences list."
             if rewrite_summary and i == 0:
                 summary_instruction = (
-                    "Also propose two to three summary_sentences entries, each "
+                    "Also propose two to four summary_sentences entries, each "
                     "with a unique id from summary/0 through summary/5, text, and "
                     "source_ids from summary_evidence. All claims must be fully "
                     "supported by those citations; do not infer leadership, experience "
                     "duration, expertise or production deployment. Preserve the "
-                    "original summary voice. Keep the complete proposed summary at or "
-                    "below 90 words. "
+                    "original summary voice. Keep the proposed summary concise. "
                     "Do not insert target keywords without citing candidate evidence "
                     "for each claim. "
                     "Never mention a hiring company."
                 )
                 if job_specific_summary:
                     summary_instruction += (
-                        " This is a job-specific summary. Lead with the two or three "
+                        " This is a job-specific summary. Lead with the two to four "
                         "strongest directly or partially supported themes from "
                         "summary_focus and selected role or skill evidence. Omit source "
                         "summary details that do not help this job. Do not merely split "
                         "or copy the original summary sentence by sentence. Keep the "
-                        "complete targeted summary between 45 and 65 words."
+                        "Prefer strategic outcomes and core methods; omit secondary "
+                        "implementation details and aim for roughly 45-100 words. Do not "
+                        "combine a tool, platform, domain or outcome from one source "
+                        "with a claim from another unless the cited source states that "
+                        "relationship explicitly. Do not combine evidence from "
+                        "different employers or projects in one sentence. Use the exact "
+                        "tool names and qualifiers present in the cited sources. Avoid "
+                        "umbrella labels such as GenAI unless that exact label appears "
+                        "in the citations."
                     )
                 else:
                     summary_instruction += (
                         " This is a generic profile summary. Emphasize broad, relevant "
                         "strengths without mentioning a particular employer or vacancy."
+                    )
+                if FIRST_PERSON.search(cv.summary):
+                    summary_instruction += (
+                        " The source summary uses first person. Every proposed summary "
+                        "sentence MUST begin with 'I ' or 'My '; sentence fragments and "
+                        "third-person phrasing will be rejected."
                     )
                 if granite42_first_person_summary:
                     summary_instruction += (
@@ -694,9 +713,18 @@ def rewrite(
                 verdict.reason,
             )
 
+    accepted_summary_sentences = [
+        sentence
+        for sentence in summaries
+        if verdicts.get(sentence.id) is not None
+        and verdicts[sentence.id].status == "supported"
+    ]
     voice_rejection = (
-        summary_voice_rejection(cv.summary, " ".join(item.text for item in summaries))
-        if summaries
+        summary_voice_rejection(
+            cv.summary,
+            " ".join(item.text for item in accepted_summary_sentences),
+        )
+        if accepted_summary_sentences
         else ""
     )
     if voice_rejection:
@@ -707,14 +735,9 @@ def rewrite(
                 audit.reason = voice_rejection
                 audit.exported = cv.summary
 
-    accepted_summary = (
-        bool(summaries)
-        and not summary_invalid
-        and all(
-            entry.status == "accepted"
-            for entry in audits
-            if entry.target_id == "summary"
-        )
+    accepted_summary = bool(accepted_summary_sentences) and (
+        (len(summaries) == 1 and not summary_invalid)
+        or len(accepted_summary_sentences) >= 2
     )
     output_bullets = {
         entry.target_id: entry.exported
@@ -722,7 +745,9 @@ def rewrite(
         if entry.target_id != "summary"
     }
     summary = (
-        " ".join(item.text for item in summaries) if accepted_summary else cv.summary
+        " ".join(item.text for item in accepted_summary_sentences)
+        if accepted_summary
+        else cv.summary
     )
     if rewrite_summary and not accepted_summary:
         report.warnings.append(
@@ -746,7 +771,12 @@ def rewrite(
     report.warnings.extend(problems)
     for audit in audits:
         if audit.status != "accepted":
-            report.warnings.append(f"Kept original {audit.target_id}: {audit.reason}")
+            action = (
+                "Omitted proposed summary sentence"
+                if audit.target_id == "summary"
+                else f"Kept original {audit.target_id}"
+            )
+            report.warnings.append(f"{action}: {audit.reason}")
     experience = [
         role.model_copy(
             update={
