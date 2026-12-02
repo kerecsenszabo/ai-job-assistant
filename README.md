@@ -1,9 +1,8 @@
 # AI Job Assistant
 
 Generate and tailor two-page CVs from a PDF or JSON source, chat with your CV
-and job descriptions, and compare local or cloud LLMs. Processing runs locally by
-default; documents reach Ollama Cloud only when you choose
-`--provider cloud`, `--cloud`, or a configured cloud default.
+and job descriptions, and compare available LLMs. Generation uses Ollama Cloud
+with DeepSeek by default. Select `--provider local` to run a local model instead.
 
 ## Quick Start
 
@@ -22,7 +21,7 @@ Start Ollama in a separate terminal:
 ollama serve
 ```
 
-Then download the default model:
+Then download a local model if you plan to use local processing:
 
 ```bash
 ollama pull granite4.2:3b
@@ -81,33 +80,33 @@ uv run job-assistant benchmark run \
 uv run job-assistant benchmark report
 ```
 
-To use Ollama Cloud, set `OLLAMA_API_KEY` and add `--cloud`. The default cloud
-model is `deepseek-v4.1-flash:cloud`; cloud requests send the selected CV and
-job text to Ollama.
+Cloud processing is the default. Set `OLLAMA_API_KEY`; the default model is
+`deepseek-v4.1-flash:cloud`. Cloud requests send the selected CV and job text
+to Ollama.
 
 ```bash
 export OLLAMA_API_KEY="your-key"
-uv run job-assistant generate --cloud --output output/cloud-cv.pdf
+uv run job-assistant generate --output output/cloud-cv.pdf
 ```
 
 ## Choose a Model
 
 Run `uv run job-assistant models` to see the active provider, defaults, and
-suggested local and cloud models. Choose the provider explicitly with
-`--provider local` or `--provider cloud`; `--cloud` remains a shortcut.
+available models. The default provider is cloud. Use `--provider local` to run
+a local model; `--cloud` remains a shortcut for cloud processing.
 
-The local default is `granite4.2:3b`. The cloud default is
-`deepseek-v4.1-flash:cloud` and requires `OLLAMA_API_KEY`. Override either
-default in `.env` without changing the command line:
+The cloud default is `deepseek-v4.1-flash:cloud` and requires `OLLAMA_API_KEY`.
+The local default is `granite4.2:3b`. Override either default in `.env` without
+changing the command line:
 
 ```bash
-JOB_ASSISTANT_PROVIDER=local
+JOB_ASSISTANT_PROVIDER=cloud
 JOB_ASSISTANT_MODEL=qwen3.5:2b
 JOB_ASSISTANT_CLOUD_MODEL=gemma4:31b-cloud
 ```
 
-An explicit `--model` wins for that run. Cloud selections still need an
-explicit `--provider cloud`, `--cloud`, or `JOB_ASSISTANT_PROVIDER=cloud`.
+An explicit `--model` wins for that run. Local processing is selected explicitly
+with `--provider local` or `JOB_ASSISTANT_PROVIDER=local`.
 
 Use `uv run job-assistant diagnose-cloud` to test the cloud connection. Run any
 command with `--help` for its full options.

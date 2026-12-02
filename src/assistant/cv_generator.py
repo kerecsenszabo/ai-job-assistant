@@ -30,7 +30,7 @@ from assistant.model_config import (
 if TYPE_CHECKING:
     from assistant.cv_tailoring import TailoringReport
 
-MODEL = LOCAL_DEFAULT_MODEL
+MODEL = CLOUD_DEFAULT_MODEL
 DEFAULT_CLOUD_MODEL = CLOUD_DEFAULT_MODEL
 
 
@@ -275,7 +275,7 @@ def load_cv(
             if re.search(rf"(?im)^\s*(?:{headings})\s*:?\s*$", text):
                 schema["properties"][field]["minItems"] = 1
         cv = request(
-            llm if llm is not None else local_llm(model),
+            llm if llm is not None else local_llm(model, cloud=True),
             CV,
             "Extract the CV into the supplied schema. Copy every field verbatim "
             "from the document, only normalizing whitespace and removing bullet "
@@ -373,7 +373,7 @@ def tailor_cv(
     """Tailor from source evidence; expose the full audit through diagnostics."""
     from assistant.cv_tailoring import tailor_with_report
 
-    model_llm = llm or local_llm(model)
+    model_llm = llm or local_llm(model, cloud=True)
     if matching_cache is not None and model_identity is None:
         if not isinstance(model_llm, ChatOllama):
             raise ValueError("A custom model needs model_identity to cache matching.")

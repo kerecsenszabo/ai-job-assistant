@@ -285,6 +285,8 @@ def test_benchmark_matrix_persists_successes_and_failures(
             str(tmp_path / "cv.json"),
             "--jobs",
             *(str(job) for job in jobs),
+            "--provider",
+            "local",
             "--models",
             "first",
             "second",
@@ -315,6 +317,7 @@ def test_benchmark_matrix_persists_successes_and_failures(
         job_cache,
         refresh_job_analysis,
         retries,
+        cloud=False,
     ):
         cases.append(
             (model, job.name, repetition, source, job_cache, refresh_job_analysis)
@@ -405,6 +408,7 @@ def test_refreshes_each_job_until_success_then_reuses_analysis(
         job_cache,
         refresh_job_analysis,
         retries,
+        cloud=False,
     ):
         calls.append((model, job.name, repetition, refresh_job_analysis))
         if job == jobs[0] and repetition == 1 and model == "first":

@@ -22,10 +22,10 @@ Context:
 
 
 def ask(
-    question: str, top_k: int = 5, *, model: str = MODEL, cloud: bool = False
+    question: str, top_k: int = 5, *, model: str = MODEL, cloud: bool = True
 ) -> str:
     context_chunks = search(question, top_k=top_k)
     context = "\n\n---\n\n".join(context_chunks)
-    llm = local_llm(model, cloud=True) if cloud else local_llm(model)
+    llm = local_llm(model, cloud=cloud)
     chain = RAG_PROMPT | llm | StrOutputParser()
     return chain.invoke({"context": context, "question": question})

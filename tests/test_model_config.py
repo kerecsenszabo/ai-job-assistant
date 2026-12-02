@@ -24,13 +24,17 @@ def test_both_providers_have_shared_defaults(monkeypatch):
     assert model_config.default_model("cloud") == "deepseek-v4.1-flash:cloud"
 
     provider, selected, args = resolve()
-    assert (provider, selected, args.cloud) == ("local", "granite4.2:3b", False)
-
-    provider, selected, args = resolve("--provider", "cloud")
     assert (provider, selected, args.cloud) == (
         "cloud",
         "deepseek-v4.1-flash:cloud",
         True,
+    )
+
+    provider, selected, args = resolve("--provider", "local")
+    assert (provider, selected, args.cloud) == (
+        "local",
+        "granite4.2:3b",
+        False,
     )
 
 
@@ -90,7 +94,7 @@ def test_models_command_prints_machine_readable_configuration(
         "model": "deepseek-v4.1-flash:cloud",
     }
     assert payload["defaults"] == {
-        "provider": "local",
+        "provider": "cloud",
         "local": "granite4.2:3b",
         "cloud": "deepseek-v4.1-flash:cloud",
     }
@@ -105,7 +109,7 @@ def test_models_command_lists_both_choices_without_exposing_the_key(
     model_config.main([])
 
     output = capsys.readouterr().out
-    assert "Selected provider: local" in output
+    assert "Selected provider: cloud" in output
     assert "Suggested local models" in output
     assert "Suggested cloud models" in output
     assert model_config.LOCAL_DEFAULT_MODEL in output

@@ -155,7 +155,9 @@ def test_chat_indexes_and_opens_session_in_one_command(
     cv, job = tmp_path / "cv.pdf", tmp_path / "job.txt"
     chat.main(["--cv", str(cv), "--jobs", str(job), "--model", "chosen-model"])
     index.assert_called_once_with(cv, [job])
-    ask.assert_called_once_with("What does the job require?", model="chosen-model")
+    ask.assert_called_once_with(
+        "What does the job require?", model="chosen-model", cloud=True
+    )
 
 
 @pytest.mark.parametrize("arguments,expected_jobs", [([], None), (["--jobs"], [])])

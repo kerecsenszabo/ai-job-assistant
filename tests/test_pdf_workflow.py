@@ -438,7 +438,9 @@ def test_chat_uses_shared_model_and_source_labels(monkeypatch):
     monkeypatch.setattr(
         rag_chain,
         "local_llm",
-        lambda model: RunnableLambda(lambda prompt: prompts.append(prompt) or model),
+        lambda model, **kwargs: RunnableLambda(
+            lambda prompt: prompts.append(prompt) or model
+        ),
     )
     assert rag_chain.MODEL == cv_generator.MODEL
     assert rag_chain.ask("What is required?", model="custom-model") == "custom-model"

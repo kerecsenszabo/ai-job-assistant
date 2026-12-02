@@ -94,7 +94,7 @@ Run `uv run job-assistant generate --help` for every option. Common choices:
 | `--cv FILE` | Source PDF or JSON; defaults to `JOB_ASSISTANT_CV_PATH` |
 | `--job FILE` | Target job description; omit for profile-based generation |
 | `--profile ID` | Profile for runs without `--job`; default `generic-ml` |
-| `--provider {local,cloud}` | Use Ollama locally or in the cloud; default local |
+| `--provider {local,cloud}` | Use Ollama locally or in the cloud; default cloud |
 | `--model NAME` | Ollama model; provider-specific defaults are shown below |
 | `--cloud` | Shortcut for `--provider cloud` |
 | `--paper-size {a4,letter}` | PDF page size; default A4 |
@@ -111,20 +111,19 @@ description. Cached files contain personal data.
 ## Model Configuration
 
 Run `job-assistant models` for an accessible overview of the active provider,
-the default model for each provider, and optional local and cloud suggestions.
-Use `job-assistant models --provider cloud` to inspect the cloud choice and
+the default model for each provider, and available model suggestions. Use
 `job-assistant models --json` for scripting.
 
+The cloud default is `deepseek-v4.1-flash:cloud` and is selected automatically.
 The local default is `granite4.2:3b`; `qwen3.5:2b` is the low-memory suggestion.
-The cloud default is `deepseek-v4.1-flash:cloud`; `gemma4:31b-cloud` had the
-highest recorded match coverage. Cloud runs require `OLLAMA_API_KEY` and an
-explicit provider selection through `--provider cloud`, `--cloud`, or
-`JOB_ASSISTANT_PROVIDER=cloud`.
+`gemma4:31b-cloud` had the highest recorded match coverage. Cloud runs require
+`OLLAMA_API_KEY`. Select local processing explicitly with `--provider local` or
+`JOB_ASSISTANT_PROVIDER=local`.
 
 Provider defaults can be changed in `.env`:
 
 ```bash
-JOB_ASSISTANT_PROVIDER=local
+JOB_ASSISTANT_PROVIDER=cloud
 JOB_ASSISTANT_MODEL=granite4.2:3b
 JOB_ASSISTANT_CLOUD_MODEL=deepseek-v4.1-flash:cloud
 ```
@@ -144,11 +143,11 @@ multiple `--jobs` paths, `--repeat`, `--pull`, and `--database` as needed. Pass
 the same database to `run` and `report`; reports use the latest run unless
 `--run-id` is supplied. Benchmark model responses are capped at 4096 tokens.
 
-For Ollama Cloud, set `OLLAMA_API_KEY` and add `--provider cloud` (or `--cloud`).
-Without `--models`, the runner uses the shortlist shown by
-`benchmark models --provider cloud`. Cloud runs send the CV and job text to
-Ollama. Model calls use one attempt by default; pass `--retries N` to opt into
-additional corrective attempts.
+For Ollama Cloud, set `OLLAMA_API_KEY`; cloud is the default provider. Without
+`--models`, the runner uses the shortlist shown by `benchmark models --provider
+cloud`. Cloud runs send the CV and job text to Ollama. Model calls use one
+attempt by default; pass `--retries N` to opt into additional corrective
+attempts.
 
 Model-call entries in `output/model-calls.jsonl` include token counts and
 estimated USD cost when usage and pricing are available. Costs use the Ollama

@@ -92,7 +92,7 @@ def selected_provider(requested: str | None = None, *, cloud: bool = False) -> s
         raise ValueError("--cloud conflicts with --provider local; choose one.")
     provider = "cloud" if cloud else requested
     provider = (provider or os.environ.get(PROVIDER_ENV, "")).strip().lower()
-    provider = provider or "local"
+    provider = provider or "cloud"
     if provider not in PROVIDERS:
         raise ValueError(
             f"Unknown model provider {provider!r}. Choose local or cloud."
@@ -110,7 +110,7 @@ def add_provider_arguments(
     group.add_argument(
         "--provider",
         choices=PROVIDERS,
-        help=f"Run with local Ollama or Ollama Cloud (default: {PROVIDER_ENV} or local)",
+        help=f"Run with local Ollama or Ollama Cloud (default: {PROVIDER_ENV} or cloud)",
     )
     group.add_argument("--cloud", action="store_true", help=cloud_help)
 
@@ -121,9 +121,9 @@ def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--model",
         help=(
-            f"Model name (defaults: {LOCAL_DEFAULT_MODEL} local, "
-            f"{CLOUD_DEFAULT_MODEL} cloud; override with {LOCAL_MODEL_ENV} "
-            f"or {CLOUD_MODEL_ENV})"
+            f"Model name (defaults: {CLOUD_DEFAULT_MODEL} cloud, "
+            f"{LOCAL_DEFAULT_MODEL} local; override with {CLOUD_MODEL_ENV} "
+            f"or {LOCAL_MODEL_ENV})"
         ),
     )
 
@@ -201,15 +201,13 @@ def show_configuration(provider: str) -> None:
     print(f"OLLAMA_API_KEY: {key_state}")
     print()
     print("Examples")
-    print("  job-assistant generate --output output/local-cv.pdf")
-    print(
-        "  job-assistant generate --provider cloud --output output/cloud-cv.pdf"
-    )
-    print("  job-assistant chat --provider local --model qwen3.5:2b")
+    print("  job-assistant generate --output output/cloud-cv.pdf")
+    print("  job-assistant generate --provider local --output output/local-cv.pdf")
+    print("  job-assistant chat --model qwen3.5:2b --provider local")
     print("  (any installed Ollama model can be named with --model)")
     print()
     print("Optional defaults in .env")
-    print(f"  {PROVIDER_ENV}=local")
+    print(f"  {PROVIDER_ENV}=cloud")
     print(f"  {LOCAL_MODEL_ENV}={LOCAL_DEFAULT_MODEL}")
     print(f"  {CLOUD_MODEL_ENV}={CLOUD_DEFAULT_MODEL}")
 
