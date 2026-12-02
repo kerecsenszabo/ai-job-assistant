@@ -54,7 +54,6 @@ def cv():
         email="example@example.com",
         summary="I build data pipelines.",
         skills=["Python", "SQL", "AWS"],
-        ai_native=["Reviewed AI-assisted code."],
         languages=[
             {"name": "English", "proficiency": "Native"},
             {"name": "Hungarian", "proficiency": "Native"},
@@ -225,7 +224,6 @@ def test_evidence_paths_cover_all_sections_and_preserve_source(cv):
     assert {
         "summary",
         "skills",
-        "ai_native",
         "languages",
         "role",
         "experience",
@@ -243,7 +241,6 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
         cv, "Python required; Kubernetes preferred.", llm, diagnostics
     )
     assert result.skills == ["Python", "SQL", "AWS"]
-    assert result.ai_native == ["Reviewed AI-assisted code."]
     assert result.experience[0].bullets == [
         "Maintained reports.",
         "Developed Python ETL pipelines.",
@@ -255,7 +252,6 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     assert report.contextual_evidence_ids == [
         "skills/1",
         "skills/2",
-        "ai_native/0",
         "experience/0/bullets/0",
         "experience/1/bullets/0",
         "experience/1/bullets/1",
@@ -1438,7 +1434,6 @@ def test_client_context_is_retained_when_anchor_is_not_relevant():
 
 def test_selection_caps_skills_and_retains_role_context(cv):
     cv.skills = [f"Skill {index}" for index in range(25)]
-    cv.ai_native = []
     mapping = matches()
     mapping[0].evidence_ids = [f"skills/{index}" for index in range(25)]
     report = TailoringReport(
@@ -1447,7 +1442,6 @@ def test_selection_caps_skills_and_retains_role_context(cv):
     selected = select_evidence(report)
     assert len([item for item in selected if item.section == "skills"]) == 20
     assert len([item for item in selected if item.section == "experience"]) == 4
-    assert not any(item.section == "ai_native" for item in selected)
 
 
 def test_selection_prioritizes_matches_then_preserves_context_within_role_budget():
@@ -1578,11 +1572,6 @@ def test_profiles_rank_the_same_evidence_for_different_targets():
         name="Example Engineer",
         summary="Builds retrieval and classical ML systems.",
         skills=["RAG", "Agent orchestration", "scikit-learn", "Feature engineering"],
-        ai_native=[
-            "Built RAG evaluations.",
-            "Used tool calling for agent workflows.",
-            "Reviewed generated code before release.",
-        ],
         experience=[
             Experience(
                 company="Example Co",
@@ -1616,8 +1605,6 @@ def test_profiles_rank_the_same_evidence_for_different_targets():
     ][:2]
     assert set(ai_top_skills) == {"RAG", "Agent orchestration"}
     assert set(ml_top_skills) == {"scikit-learn", "Feature engineering"}
-    assert len([item for item in ai_selected if item.section == "ai_native"]) == 3
-    assert len([item for item in ml_selected if item.section == "ai_native"]) == 2
     rag_id = "experience/0/bullets/0"
     classical_id = "experience/0/bullets/2"
     assert ai_report.selection_scores[rag_id] > ml_report.selection_scores[rag_id]
@@ -2148,25 +2135,6 @@ def test_semantic_review_does_not_receive_explicit_technology_criteria(cv):
     sent = json.loads(calls[0][0].messages[-1].content)
     assert [item["id"] for item in sent["criteria"]] == ["c0"]
     assert "requirement/0/criterion/0" not in calls[0][0].to_string()
-
-
-def test_rag_does_not_establish_direct_agentic_experience(cv):
-    requirement = Requirement(
-        id="r",
-        text="Agentic AI frameworks",
-        quote="Agentic AI frameworks",
-        importance="required",
-        criteria=[
-            RequirementCriterion(
-                id="c", text="Agentic AI frameworks", quote="Agentic AI frameworks"
-            )
-        ],
-    )
-    cv.ai_native = ["Built RAG pipelines with LangChain."]
-    proposed = criterion_match(requirement, "direct", ["ai_native/0"])
-    result = enforce_match_rules([requirement], [proposed], source_evidence(cv))[0]
-    assert result.status == "partial"
-    assert "Direct credit withheld" in result.explanation
 
 
 def test_releases_do_not_establish_ci_cd_and_debugging(cv):

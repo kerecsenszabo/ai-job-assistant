@@ -60,6 +60,13 @@ def test_languages_are_optional_for_existing_source_cvs():
     assert r"\section*{Languages}" not in to_latex(cv)
 
 
+def test_ai_native_practice_is_not_part_of_cv_schema_or_rendering():
+    assert "ai_native" not in CV.model_fields
+    with pytest.raises(ValueError):
+        CV.model_validate({"name": "Example", "ai_native": ["Old section"]})
+    assert "AI-Native Practice" not in to_latex(CV(name="Example"))
+
+
 def test_latex_uses_custom_page_settings_without_changing_cv():
     cv = CV(name="Example")
     latex = to_latex(cv, page_settings=PageSettings("letter", 11, 2.5))

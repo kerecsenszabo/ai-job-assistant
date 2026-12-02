@@ -19,11 +19,6 @@
     "Azure",
     "MLflow"
   ],
-  "ai_native": [
-    "Describe how you use AI tools day to day, and how you verify their output before it ships.",
-    "List the AI assistants you work with and what you use them for, such as code generation or pull-request review.",
-    "Mention prompt engineering, LLM and RAG concepts you understand, and the frameworks you have built with."
-  ],
   "experience": [
     {
       "company": "Current Employer Ltd.",

@@ -30,7 +30,6 @@ class GenericMLProfile:
     max_pages: int = 2
     source_bullet_pool: int = 60
     skill_limit: int = 20
-    ai_native_limit: int = 6
     preferred_font_size: int = 11
     preferred_margin_cm: float = 1.6
     minimum_font_size: int = 10
@@ -51,7 +50,6 @@ class GenericMLProfile:
             "max_pages": self.max_pages,
             "source_bullet_pool": self.source_bullet_pool,
             "skill_limit": self.skill_limit,
-            "ai_native_limit": self.ai_native_limit,
             "preferred_font_size": self.preferred_font_size,
             "preferred_margin_cm": self.preferred_margin_cm,
             "minimum_font_size": self.minimum_font_size,
@@ -185,7 +183,6 @@ AI_ENGINEERING_PROFILE = GenericMLProfile(
             "production": 3.0,
         }
     ),
-    ai_native_limit=6,
 )
 
 
@@ -242,7 +239,6 @@ ML_ENGINEERING_PROFILE = GenericMLProfile(
             "ai": 1.5,
         }
     ),
-    ai_native_limit=2,
 )
 
 
@@ -510,12 +506,6 @@ def select_generic_evidence(
         skill_items,
         key=lambda item: (-skill_scores[item.id], item.id),
     )[: profile.skill_limit]
-    ai_items = [item for item in report.evidence if item.section == "ai_native"]
-    selected_ai = sorted(
-        ai_items,
-        key=lambda item: (-report.selection_scores[item.id], item.id),
-    )[: profile.ai_native_limit]
-
     grouped_experience: list[EvidenceItem] = []
     for role_index in sorted(roles):
         role_selected = [item for item in selected_sources if item.role_index == role_index]
@@ -526,7 +516,7 @@ def select_generic_evidence(
         )
 
     report.evidence.extend(grouped_experience)
-    selected = [*selected_skills, *selected_ai, *grouped_experience]
+    selected = [*selected_skills, *grouped_experience]
     report.selected_evidence_ids = [item.id for item in selected]
     report.exported_evidence_ids = report.selected_evidence_ids.copy()
     covered = {
@@ -536,7 +526,7 @@ def select_generic_evidence(
     }
     report.omitted_evidence_ids = [
         item.id
-        for item in experience_items + skill_items + ai_items
+        for item in experience_items + skill_items
         if item.id not in covered
     ]
     return selected
@@ -547,9 +537,6 @@ def build_generic_cv(cv: CV, selected: list[EvidenceItem]) -> CV:
     return cv.model_copy(
         update={
             "skills": [item.text for item in selected if item.section == "skills"],
-            "ai_native": [
-                item.text for item in selected if item.section == "ai_native"
-            ],
             "experience": [
                 role.model_copy(
                     update={
@@ -598,7 +585,6 @@ def _packed_cv(
     experience_targets: tuple[int, ...],
     experience_total: int,
     skills_limit: int,
-    ai_native_limit: int,
 ) -> CV:
     selected = set(report.selected_evidence_ids)
     selected_groups = _targets_for_group_pool(
@@ -639,23 +625,17 @@ def _packed_cv(
         for item_id in report.selected_evidence_ids
         if evidence_by_id[item_id].section == "skills"
     ]
-    ai_ids = [
-        item_id
-        for item_id in report.selected_evidence_ids
-        if evidence_by_id[item_id].section == "ai_native"
-    ]
-    if len(skill_ids) != len(cv.skills) or len(ai_ids) != len(cv.ai_native):
+    if len(skill_ids) != len(cv.skills):
         raise ValueError("Generic CV export no longer matches selected skills.")
 
     packed = cv.model_copy(
         update={
             "skills": cv.skills[:skills_limit],
-            "ai_native": cv.ai_native[:ai_native_limit],
             "experience": experience,
         }
     )
     kept_group_ids = {item_id for ids in selected_groups.values() for item_id in ids}
-    exported = skill_ids[:skills_limit] + ai_ids[:ai_native_limit] + list(kept_group_ids)
+    exported = skill_ids[:skills_limit] + list(kept_group_ids)
     exported_set = set(exported)
     report.exported_evidence_ids = [
         item_id for item_id in report.selected_evidence_ids if item_id in exported_set
@@ -665,7 +645,7 @@ def _packed_cv(
         for item_id in exported_set
         for source_id in (evidence_by_id[item_id].source_ids or [item_id])
     }
-    selectable = {"skills", "ai_native", "experience"}
+    selectable = {"skills", "experience"}
     report.omitted_evidence_ids = [
         item.id
         for item in report.evidence
@@ -691,15 +671,15 @@ def fit_generic_cv_to_pages(
     """Render and trim already-reviewed grouped evidence until it fits."""
     report.requested_page_limit = profile.max_pages
     stages = (
-        ((14, 14, 8), 36, 20, 6, "full grouped evidence budget"),
-        ((12, 12, 8), 32, 20, 6, "expanded grouped evidence budget"),
-        ((11, 11, 8), 30, 20, 6, "upper grouped evidence budget"),
-        ((10, 10, 8), 28, 20, 6, "reduced grouped evidence budget"),
-        ((9, 9, 8), 26, 20, 6, "focused grouped evidence budget"),
-        ((8, 8, 8), 24, 18, 6, "compact grouped evidence budget"),
-        ((8, 8, 6), 22, 20, 6, "tight grouped evidence budget"),
-        ((8, 8, 6), 22, 16, 5, "core grouped evidence budget"),
-        ((6, 6, 4), 16, 14, 4, "minimum grouped evidence budget"),
+        ((14, 14, 8), 36, 20, "full grouped evidence budget"),
+        ((12, 12, 8), 32, 20, "expanded grouped evidence budget"),
+        ((11, 11, 8), 30, 20, "upper grouped evidence budget"),
+        ((10, 10, 8), 28, 20, "reduced grouped evidence budget"),
+        ((9, 9, 8), 26, 20, "focused grouped evidence budget"),
+        ((8, 8, 8), 24, 18, "compact grouped evidence budget"),
+        ((8, 8, 6), 22, 20, "tight grouped evidence budget"),
+        ((8, 8, 6), 22, 16, "core grouped evidence budget"),
+        ((6, 6, 4), 16, 14, "minimum grouped evidence budget"),
     )
 
     settings = page_settings
@@ -707,7 +687,6 @@ def fit_generic_cv_to_pages(
         experience_targets,
         experience_total,
         skills_limit,
-        ai_native_limit,
         label,
     ) in enumerate(stages):
         candidate = _packed_cv(
@@ -716,7 +695,6 @@ def fit_generic_cv_to_pages(
             experience_targets=experience_targets,
             experience_total=experience_total,
             skills_limit=skills_limit,
-            ai_native_limit=ai_native_limit,
         )
         if stage_index > 0:
             report.layout_fallbacks.append(label)
@@ -741,7 +719,6 @@ def fit_generic_cv_to_pages(
             experience_targets=(6, 6, 4),
             experience_total=16,
             skills_limit=12,
-            ai_native_limit=3,
         )
         fallback_settings = (
             PageSettings(

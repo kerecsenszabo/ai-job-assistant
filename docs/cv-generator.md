@@ -23,8 +23,7 @@ Reuse it for repeat exports and model comparisons to avoid repeating extraction.
 contact details, summary, skills, experience, education, publications and
 certifications. A summary list is joined with spaces into the single summary
 string used by the generator. Optional `languages` entries contain `name` and
-`proficiency`; proficiency must be explicit, never inferred. Optional
-`ai_native` items render an AI-Native Practice section. Unknown fields are
+`proficiency`; proficiency must be explicit, never inferred. Unknown fields are
 rejected.
 
 ## Tailoring and Factual Safeguards
@@ -76,12 +75,12 @@ languages, publications and certifications from the structured source.
 
 Built-in profiles are `generic-ml`, `ai-engineering-agentic` and
 `ml-engineering-pipelines`. They change domain term weights, summary context,
-the AI-Native Practice limit, and the profile identifier and fingerprint stored
-in the report. They do not change the rendering schema or factual safeguards.
+and the profile identifier and fingerprint stored in the report. They do not
+change the rendering schema or factual safeguards.
 `--profile` is accepted only without `--job`; an actual posting remains the
 primary targeting signal.
 
-Tailoring selects up to 14 skills, 4 AI-native items and 6 bullets per matched
+Tailoring selects up to 14 skills and 6 bullets per matched
 role, with up to 2 original context bullets for unmatched roles. The targeted
 layout defaults to 12pt A4 with 1.6 cm margins. The generic ML layout defaults
 to 11pt A4 with 1.6 cm margins, and may use 11pt or 10pt with tighter margins if

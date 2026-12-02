@@ -9,7 +9,6 @@ from langchain_core.runnables import Runnable
 from assistant.cv_generator import (
     CLIENT_PREFIX,
     CONTEXT_BULLETS,
-    MAX_AI_NATIVE,
     MAX_BULLETS,
     MAX_SKILLS,
     TERM,
@@ -157,7 +156,7 @@ def explicit_criterion_match(
                         and not NON_PRODUCTION.search(normalized(clause))
                     )
                 else:
-                    direct = item.section in ("experience", "ai_native") or not (
+                    direct = item.section == "experience" or not (
                         criterion.experience_required
                         or re.search(r"\bexperience\b", normalized(criterion.quote))
                     )
@@ -774,7 +773,7 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
                     report.rubric.weight(requirement) * credit
                 )
     selected = []
-    limits = {"skills": MAX_SKILLS, "ai_native": MAX_AI_NATIVE}
+    limits = {"skills": MAX_SKILLS}
     for section, limit in limits.items():
         items = [item for item in report.evidence if item.section == section]
         relevant = [item for item in items if relevance.get(item.id, 0) > 0]

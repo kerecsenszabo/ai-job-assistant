@@ -39,7 +39,6 @@ CONTEXT_TOKENS = 20000
 # Models that answer with an empty string when reasoning is switched off.
 REASONING_REQUIRED = ("gpt-oss",)
 MAX_SKILLS = 20
-MAX_AI_NATIVE = 6
 MAX_BULLETS = 8
 CONTEXT_BULLETS = 4
 
@@ -225,7 +224,6 @@ class CV(BaseModel):
     links: list[str] = Field(default_factory=list)
     summary: str = ""
     skills: list[str] = Field(default_factory=list)
-    ai_native: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
     education: list[Education] = Field(default_factory=list)
     publications: list[Publication] = Field(default_factory=list)
@@ -260,7 +258,6 @@ def load_cv(path: Path, *, llm: Runnable | None = None, model: str = MODEL) -> C
             "publications": "publications",
             "certifications": "certifications|certificates",
             "languages": "languages|language proficiency",
-            "ai_native": "ai-native practice",
         }.items():
             if re.search(rf"(?im)^\s*(?:{headings})\s*:?\s*$", text):
                 schema["properties"][field]["minItems"] = 1
@@ -423,13 +420,6 @@ def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
         lines += [r"\section*{Profile}", escape_latex(cv.summary)]
     if cv.skills:
         lines += [r"\section*{Skills}", escape_latex(", ".join(cv.skills))]
-    if cv.ai_native:
-        lines += [
-            r"\section*{AI-Native Practice}",
-            r"\begin{itemize}",
-            *[rf"\item {escape_latex(bullet)}" for bullet in cv.ai_native],
-            r"\end{itemize}",
-        ]
     if cv.experience:
         lines.append(r"\section*{Experience}")
         for item in cv.experience:

@@ -156,7 +156,7 @@ def _tailor_with_report(
         report.selected_evidence_ids = [
             item.id
             for item in evidence
-            if item.section in ("skills", "ai_native", "experience")
+            if item.section in ("skills", "experience")
         ]
         return cv.model_copy(deep=True), report
     with measure_stage("selection"):
@@ -164,9 +164,6 @@ def _tailor_with_report(
     tailored = cv.model_copy(
         update={
             "skills": [item.text for item in selected if item.section == "skills"],
-            "ai_native": [
-                item.text for item in selected if item.section == "ai_native"
-            ],
             "experience": [
                 role.model_copy(
                     update={

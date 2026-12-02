@@ -294,7 +294,7 @@ def request(
 def source_evidence(cv: CV) -> list[EvidenceItem]:
     """Assign reproducible source-path IDs without inventing or extracting facts."""
     evidence = []
-    for section in ("summary", "skills", "ai_native"):
+    for section in ("summary", "skills"):
         values = [cv.summary] if section == "summary" else getattr(cv, section)
         for index, text in enumerate(values):
             if text.strip():

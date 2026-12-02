@@ -136,8 +136,8 @@ Three profiles are built in:
 | `ai-engineering-agentic` | Agents, tool use, RAG, retrieval, GenAI and production LLM systems |
 | `ml-engineering-pipelines` | Classical ML, validation, feature engineering, data and training pipelines |
 
-Profiles change evidence ranking, summary emphasis, AI-Native Practice limits
-and report metadata while preserving the same factual audit. Use `--job` when
+Profiles change evidence ranking, summary emphasis and report metadata while
+preserving the same factual audit. Use `--job` when
 you have an actual posting; job requirements remain the primary signal there.
 Generation never authorizes new achievements, metrics, or skills. The output
 uses a clean, ATS-friendly layout; it does not reproduce the input PDF design.
