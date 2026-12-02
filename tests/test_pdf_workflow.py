@@ -163,7 +163,9 @@ def test_cli_pdf_to_pdf_with_pdf_job(pdf, source, monkeypatch, tmp_path, capsys)
         calls.append((cv, job, llm))
         return cv.model_copy(update={"summary": "Engineer"}), TailoringReport()
 
-    monkeypatch.setattr(cv_generator, "local_llm", lambda model: imported)
+    monkeypatch.setattr(
+        cv_generator, "local_llm", lambda model, **kwargs: imported
+    )
     monkeypatch.setattr(cv_tailoring, "tailor_with_report", tailor)
     monkeypatch.setattr(
         cv_generator, "write_pdf", lambda latex, path: path.write_text(latex)
@@ -237,11 +239,13 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
     capsys,
 ):
     output = tmp_path / "generated.pdf"
-    monkeypatch.setattr(cv_generator, "local_llm", lambda model: responder(source))
+    monkeypatch.setattr(
+        cv_generator, "local_llm", lambda model, **kwargs: responder(source)
+    )
     monkeypatch.setattr(
         cv_tailoring,
         "polish_with_report",
-        lambda cv, llm: (cv, TailoringReport()),
+        lambda cv, llm, **kwargs: (cv, TailoringReport()),
     )
     monkeypatch.setattr(
         cv_generator,

@@ -166,7 +166,9 @@ class RewriteAudit(StrictModel):
 
 class TailoringReport(StrictModel):
     label: str = "CV-evidenced job match"
+    profile_id: str | None = None
     profile_name: str | None = None
+    profile_fingerprint: str | None = None
     requested_page_limit: int | None = None
     final_page_count: int | None = None
     layout_fallbacks: list[str] = Field(default_factory=list)

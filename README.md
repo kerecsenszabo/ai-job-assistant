@@ -107,6 +107,14 @@ own path), then run:
 # Generate the simple two-page generic machine learning engineer CV
 uv run job-assistant generate --output output/cv.pdf
 
+# Generate role-specific variants without a full job description
+uv run job-assistant generate \
+  --profile ai-engineering-agentic \
+  --output output/ai-engineering-cv.pdf
+uv run job-assistant generate \
+  --profile ml-engineering-pipelines \
+  --output output/ml-engineering-cv.pdf
+
 # Tailor to a job description (TXT or PDF)
 uv run job-assistant generate \
   --job data/job_descriptions/target.txt \
@@ -117,10 +125,20 @@ uv run job-assistant generate \
   --cv data/cv.pdf --output output/imported-cv.pdf
 ```
 
-Without `--job`, the generator selects a machine-learning-relevant evidence
-pool from the full CV, rewrites every exported experience bullet and the
+Without `--job`, the generator selects evidence from the full CV using the
+chosen target profile, rewrites every exported experience bullet and the
 profile summary, and trims optional content until the PDF fits two A4 pages.
-With `--job`, the existing targeted matching flow remains available.
+Three profiles are built in:
+
+| Profile | Positioning |
+|---|---|
+| `generic-ml` | Broad machine-learning engineer CV; the default |
+| `ai-engineering-agentic` | Agents, tool use, RAG, retrieval, GenAI and production LLM systems |
+| `ml-engineering-pipelines` | Classical ML, validation, feature engineering, data and training pipelines |
+
+Profiles change evidence ranking, summary emphasis, AI-Native Practice limits
+and report metadata while preserving the same factual audit. Use `--job` when
+you have an actual posting; job requirements remain the primary signal there.
 Generation never authorizes new achievements, metrics, or skills. The output
 uses a clean, ATS-friendly layout; it does not reproduce the input PDF design.
 Scanned PDFs need OCR before import.

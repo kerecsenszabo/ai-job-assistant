@@ -1,7 +1,9 @@
-"""Generic ML evidence selection, bullet grouping, and page packing."""
+"""Profile-driven evidence selection, bullet grouping, and page packing."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +16,7 @@ from assistant.cv_tailoring_core import EvidenceItem, TailoringReport
 
 @dataclass(frozen=True)
 class GenericMLProfile:
-    """Broad ML positioning used to rank a candidate's existing evidence."""
+    """Target positioning used to rank a candidate's existing evidence."""
 
     name: str = "Generic Machine Learning Engineer"
     prompt_context: str = (
@@ -23,6 +25,8 @@ class GenericMLProfile:
         "Python, SQL, cloud deployment, software quality, reliability, and "
         "evidence-backed LLM or RAG experience"
     )
+    id: str = "generic-ml"
+    term_weights: tuple[tuple[str, float], ...] | None = None
     max_pages: int = 2
     source_bullet_pool: int = 60
     skill_limit: int = 20
@@ -31,6 +35,30 @@ class GenericMLProfile:
     preferred_margin_cm: float = 1.6
     minimum_font_size: int = 10
     minimum_margin_cm: float = 1.15
+
+    @property
+    def effective_term_weights(self) -> tuple[tuple[str, float], ...]:
+        """Return explicit weights, or the broad ML vocabulary by default."""
+        return self.term_weights or PROFILE_TERM_WEIGHTS
+
+    def fingerprint(self) -> str:
+        """Stable target configuration identity for reports and comparisons."""
+        payload = {
+            "id": self.id,
+            "name": self.name,
+            "prompt_context": self.prompt_context,
+            "term_weights": self.effective_term_weights,
+            "max_pages": self.max_pages,
+            "source_bullet_pool": self.source_bullet_pool,
+            "skill_limit": self.skill_limit,
+            "ai_native_limit": self.ai_native_limit,
+            "preferred_font_size": self.preferred_font_size,
+            "preferred_margin_cm": self.preferred_margin_cm,
+            "minimum_font_size": self.minimum_font_size,
+            "minimum_margin_cm": self.minimum_margin_cm,
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        return hashlib.sha256(encoded).hexdigest()[:16]
 
 
 GENERIC_ML_PROFILE = GenericMLProfile()
@@ -98,8 +126,153 @@ PROFILE_TERM_WEIGHTS: tuple[tuple[str, float], ...] = (
     ("git", 1.0),
 )
 
+
+def _weight_overrides(**overrides: float) -> tuple[tuple[str, float], ...]:
+    """Apply profile-specific weights without duplicating terms."""
+    weights = dict(PROFILE_TERM_WEIGHTS)
+    weights.update(overrides)
+    return tuple(weights.items())
+
+
+AI_ENGINEERING_PROFILE = GenericMLProfile(
+    id="ai-engineering-agentic",
+    name="AI Engineer — Agents, RAG and GenAI",
+    prompt_context=(
+        "an AI engineering role focused on agentic systems, retrieval-augmented "
+        "generation, generative AI, tool use and orchestration, retrieval and "
+        "embeddings, evaluation and guardrails, and production LLM applications, "
+        "while retaining general Python, software engineering and cloud delivery"
+    ),
+    term_weights=_weight_overrides(
+        **{
+            "machine learning": 2.5,
+            "ml": 2.0,
+            "model": 2.0,
+            "models": 2.0,
+            "agent": 7.0,
+            "agents": 7.0,
+            "agentic": 7.0,
+            "multi-agent": 6.0,
+            "tool calling": 7.0,
+            "function calling": 7.0,
+            "orchestration": 6.0,
+            "workflow": 3.0,
+            "rag": 8.0,
+            "retrieval": 7.0,
+            "retrieval-augmented": 8.0,
+            "embedding": 6.0,
+            "embeddings": 6.0,
+            "vector database": 6.0,
+            "vector store": 6.0,
+            "semantic search": 6.0,
+            "reranking": 6.0,
+            "generative ai": 7.0,
+            "genai": 7.0,
+            "llm": 7.0,
+            "llms": 7.0,
+            "prompt engineering": 5.0,
+            "guardrail": 5.0,
+            "guardrails": 5.0,
+            "evaluation": 4.0,
+            "observability": 4.0,
+            "langchain": 6.0,
+            "llamaindex": 6.0,
+            "openai": 5.0,
+            "chatbot": 4.0,
+            "ai": 3.0,
+            "api": 3.0,
+            "python": 3.0,
+            "production": 3.0,
+        }
+    ),
+    ai_native_limit=6,
+)
+
+
+ML_ENGINEERING_PROFILE = GenericMLProfile(
+    id="ml-engineering-pipelines",
+    name="Machine Learning Engineer — Classical ML and Pipelines",
+    prompt_context=(
+        "a machine learning engineering role focused on classical model development, "
+        "feature engineering, validation and evaluation, experiment tracking, data "
+        "and training pipelines, batch and online inference, model monitoring, and "
+        "reliable production deployment, with AI or LLM work as secondary context"
+    ),
+    term_weights=_weight_overrides(
+        **{
+            "machine learning": 7.0,
+            "ml": 6.0,
+            "classical": 5.0,
+            "model": 4.0,
+            "models": 4.0,
+            "scikit-learn": 7.0,
+            "xgboost": 7.0,
+            "lightgbm": 6.0,
+            "catboost": 6.0,
+            "feature engineering": 7.0,
+            "cross-validation": 6.0,
+            "model evaluation": 6.0,
+            "classification": 5.0,
+            "regression": 5.0,
+            "forecasting": 6.0,
+            "recommender": 6.0,
+            "metric": 4.0,
+            "metrics": 4.0,
+            "pipeline": 5.0,
+            "pipelines": 5.0,
+            "data quality": 5.0,
+            "airflow": 5.0,
+            "spark": 5.0,
+            "pyspark": 5.0,
+            "dbt": 5.0,
+            "mlflow": 5.0,
+            "experiment tracking": 5.0,
+            "model registry": 4.0,
+            "batch inference": 5.0,
+            "model monitoring": 5.0,
+            "retraining": 5.0,
+            "deployment": 4.0,
+            "production": 4.0,
+            "rag": 2.0,
+            "llm": 2.0,
+            "llms": 2.0,
+            "agent": 1.5,
+            "agents": 1.5,
+            "prompt engineering": 1.5,
+            "ai": 1.5,
+        }
+    ),
+    ai_native_limit=2,
+)
+
+
+PROFILE_REGISTRY: dict[str, GenericMLProfile] = {
+    profile.id: profile
+    for profile in (GENERIC_ML_PROFILE, AI_ENGINEERING_PROFILE, ML_ENGINEERING_PROFILE)
+}
+
+
+def get_profile(profile_id: str) -> GenericMLProfile:
+    """Resolve a built-in target profile by its stable identifier."""
+    try:
+        return PROFILE_REGISTRY[profile_id]
+    except KeyError as exc:
+        choices = ", ".join(sorted(PROFILE_REGISTRY))
+        raise ValueError(
+            f"Unknown CV profile {profile_id!r}. Choose one of: {choices}."
+        ) from exc
+
+
 MERGE_CATEGORIES: dict[str, tuple[str, ...]] = {
-    "ai_rag": ("rag", "llm", "chatbot", "hugging face", "chromadb", "prompt"),
+    "ai_rag": (
+        "rag", "llm", "chatbot", "hugging face", "chromadb", "prompt",
+        "agent", "agentic", "retrieval", "embedding", "vector database",
+        "tool calling", "function calling", "orchestration",
+    ),
+    "classical_ml": (
+        "scikit-learn", "xgboost", "lightgbm", "catboost", "feature engineering",
+        "cross-validation", "classification", "regression", "forecasting",
+    ),
     "performance": ("benchmark", "performance", "tune", "tuning", "optimization", "profiling"),
     "quality": ("test", "pytest", "test-driven", "clean-code"),
     "delivery": ("delivered", "presented", "client", "project", "mvp", "agile team"),
@@ -143,6 +316,7 @@ MERGE_CATEGORIES: dict[str, tuple[str, ...]] = {
 
 GROUP_CAPACITY = {
     "ai_rag": 3,
+    "classical_ml": 3,
     "data": 3,
     "delivery": 3,
     "performance": 3,
@@ -160,11 +334,13 @@ def _term_score(text: str, weights: tuple[tuple[str, float], ...]) -> float:
     return score
 
 
-def _evidence_score(item: EvidenceItem) -> float:
-    score = _term_score(item.text, PROFILE_TERM_WEIGHTS)
+def _evidence_score(
+    item: EvidenceItem, weights: tuple[tuple[str, float], ...]
+) -> float:
+    score = _term_score(item.text, weights)
     if item.section == "experience":
         score *= 2.0
-        score += _term_score(item.context, PROFILE_TERM_WEIGHTS) * 0.5
+        score += _term_score(item.context, weights) * 0.5
     if item.role_index is not None:
         score += max(0.0, 2.5 - item.role_index * 0.35)
     return round(score, 3)
@@ -306,8 +482,11 @@ def _group_role_bullets(items: list[EvidenceItem]) -> list[EvidenceItem]:
 def select_generic_evidence(
     cv: CV, report: TailoringReport, profile: GenericMLProfile = GENERIC_ML_PROFILE
 ) -> list[EvidenceItem]:
-    """Select ML-relevant source facts and group related bullets within each role."""
-    report.selection_scores = {item.id: _evidence_score(item) for item in report.evidence}
+    """Select target-relevant source facts and group related role bullets."""
+    weights = profile.effective_term_weights
+    report.selection_scores = {
+        item.id: _evidence_score(item, weights) for item in report.evidence
+    }
     experience_items = [item for item in report.evidence if item.section == "experience"]
     roles: dict[int, list[EvidenceItem]] = {}
     for item in experience_items:
@@ -323,7 +502,7 @@ def select_generic_evidence(
     selected_text = "\n".join(item.text for item in selected_sources).casefold()
     skill_items = [item for item in report.evidence if item.section == "skills"]
     skill_scores = {
-        item.id: _evidence_score(item)
+        item.id: _evidence_score(item, weights)
         + (2.0 if item.text.casefold() in selected_text else 0.0)
         for item in skill_items
     }
@@ -598,6 +777,6 @@ def fit_generic_cv_to_pages(
                 return candidate, settings, pages
 
     raise ValueError(
-        "The generic ML CV still exceeds two pages after removing optional evidence. "
+        "The selected CV profile still exceeds two pages after removing optional evidence. "
         "Review the source CV or use an explicit smaller font and margin."
     )

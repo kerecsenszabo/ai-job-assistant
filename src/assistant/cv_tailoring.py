@@ -224,9 +224,9 @@ def polish_with_report(
     *,
     profile: GenericMLProfile | None = None,
 ) -> tuple[CV, TailoringReport]:
-    """Build the default two-page machine learning engineer CV.
+    """Build a two-page CV using the selected target profile.
 
-    Generic positioning selects a bounded evidence pool, then rewrites every
+    Profile positioning selects a bounded evidence pool, then rewrites every
     exported bullet and the summary through the same audit path as job tailoring.
     The caller performs PDF page measurement after this function returns.
     """
@@ -242,8 +242,10 @@ def polish_with_report(
         raise ValueError("Generic CV profile has an unsupported type.")
     with measure_run() as performance:
         report = TailoringReport(
-            label="Generic machine learning engineer CV",
+            label=f"{selected_profile.name} CV",
+            profile_id=selected_profile.id,
             profile_name=selected_profile.name,
+            profile_fingerprint=selected_profile.fingerprint(),
             requested_page_limit=selected_profile.max_pages,
             evidence=source_evidence(cv),
             performance=performance,

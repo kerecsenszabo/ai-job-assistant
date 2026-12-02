@@ -64,16 +64,22 @@ The implementation separates shared models and request handling
 selection and page packing (`generic_cv.py`). The `cv_tailoring.py` entry point
 retains the existing caller-facing imports and orchestrates these stages.
 
-Without a job, the generator ranks the CV's own evidence against a broad ML
-vocabulary; it does not use a bundled job description or frozen requirement list.
-It preserves at least one bullet per role, selects up to 60 source
+Without a job, the generator ranks the CV's own evidence against the selected
+target profile; it does not use a bundled job description or frozen requirement
+list. It preserves at least one bullet per role, selects up to 60 source
 bullets, and pairs closely related bullets within the same role and client
 context. The audited rewrite stage merges each pair into a concise sentence
 while preserving the facts from both sources, and rewrites the summary against
-the generic ML positioning. Content is then progressively reduced until the PDF
-fits two pages. Both modes preserve contact details, employers, roles, dates,
-education, languages, publications and certifications from the structured
-source.
+the profile. Content is then progressively reduced until the PDF fits two pages.
+Both modes preserve contact details, employers, roles, dates, education,
+languages, publications and certifications from the structured source.
+
+Built-in profiles are `generic-ml`, `ai-engineering-agentic` and
+`ml-engineering-pipelines`. They change domain term weights, summary context,
+the AI-Native Practice limit, and the profile identifier and fingerprint stored
+in the report. They do not change the rendering schema or factual safeguards.
+`--profile` is accepted only without `--job`; an actual posting remains the
+primary targeting signal.
 
 Tailoring selects up to 14 skills, 4 AI-native items and 6 bullets per matched
 role, with up to 2 original context bullets for unmatched roles. The targeted
@@ -119,6 +125,7 @@ Run `uv run job-assistant generate --help` for all options.
 | Option | Purpose |
 |---|---|
 | `--cv FILE` | Source PDF/JSON; defaults to `JOB_ASSISTANT_CV_PATH` |
+| `--profile ID` | Target profile without `--job`; default `generic-ml` |
 | `--model NAME` | Choose an installed Ollama model; default `granite4.2:3b` |
 | `--paper-size {a4,letter}` | PDF page size; default A4 |
 | `--font-size {10,11,12}` | Base LaTeX font size; default 11 generic, 12 targeted |

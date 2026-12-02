@@ -37,6 +37,14 @@ from assistant.cv_tailoring import (
     tailor_with_report,
     unkey_semantic_decisions,
 )
+from assistant.generic_cv import (
+    AI_ENGINEERING_PROFILE,
+    GENERIC_ML_PROFILE,
+    ML_ENGINEERING_PROFILE,
+    PROFILE_REGISTRY,
+    get_profile,
+    select_generic_evidence,
+)
 
 
 @pytest.fixture
@@ -1551,6 +1559,81 @@ def test_general_polish_preserves_structure_and_rejects_invention(cv):
     assert rejected.status == "rejected"
     assert report.warnings
     assert report.match_percent is None
+
+
+def test_builtin_profiles_are_registered_and_have_stable_ids():
+    assert PROFILE_REGISTRY == {
+        "generic-ml": GENERIC_ML_PROFILE,
+        "ai-engineering-agentic": AI_ENGINEERING_PROFILE,
+        "ml-engineering-pipelines": ML_ENGINEERING_PROFILE,
+    }
+    assert get_profile("ai-engineering-agentic") is AI_ENGINEERING_PROFILE
+    assert AI_ENGINEERING_PROFILE.fingerprint() != ML_ENGINEERING_PROFILE.fingerprint()
+    with pytest.raises(ValueError, match="Unknown CV profile"):
+        get_profile("missing")
+
+
+def test_profiles_rank_the_same_evidence_for_different_targets():
+    profile_cv = CV(
+        name="Example Engineer",
+        summary="Builds retrieval and classical ML systems.",
+        skills=["RAG", "Agent orchestration", "scikit-learn", "Feature engineering"],
+        ai_native=[
+            "Built RAG evaluations.",
+            "Used tool calling for agent workflows.",
+            "Reviewed generated code before release.",
+        ],
+        experience=[
+            Experience(
+                company="Example Co",
+                role="ML Engineer",
+                dates="2022 - Present",
+                bullets=[
+                    "Built RAG retrieval with embeddings and a vector database.",
+                    "Implemented agent tool calling and orchestration.",
+                    "Trained scikit-learn classifiers with cross-validation.",
+                    "Built feature engineering and Spark pipelines for XGBoost.",
+                    "Maintained reporting requests.",
+                ],
+            )
+        ],
+    )
+    ai_report = TailoringReport(evidence=source_evidence(profile_cv))
+    ml_report = TailoringReport(evidence=source_evidence(profile_cv))
+
+    ai_selected = select_generic_evidence(
+        profile_cv, ai_report, AI_ENGINEERING_PROFILE
+    )
+    ml_selected = select_generic_evidence(
+        profile_cv, ml_report, ML_ENGINEERING_PROFILE
+    )
+
+    ai_top_skills = [
+        item.text for item in ai_selected if item.section == "skills"
+    ][:2]
+    ml_top_skills = [
+        item.text for item in ml_selected if item.section == "skills"
+    ][:2]
+    assert set(ai_top_skills) == {"RAG", "Agent orchestration"}
+    assert set(ml_top_skills) == {"scikit-learn", "Feature engineering"}
+    assert len([item for item in ai_selected if item.section == "ai_native"]) == 3
+    assert len([item for item in ml_selected if item.section == "ai_native"]) == 2
+    rag_id = "experience/0/bullets/0"
+    classical_id = "experience/0/bullets/2"
+    assert ai_report.selection_scores[rag_id] > ml_report.selection_scores[rag_id]
+    assert ml_report.selection_scores[classical_id] > ai_report.selection_scores[
+        classical_id
+    ]
+
+
+def test_polish_report_records_the_selected_profile():
+    result, report = polish_with_report(
+        CV(name="Example"), object(), profile=ML_ENGINEERING_PROFILE
+    )
+    assert result.name == "Example"
+    assert report.profile_id == "ml-engineering-pipelines"
+    assert report.profile_name == ML_ENGINEERING_PROFILE.name
+    assert report.profile_fingerprint == ML_ENGINEERING_PROFILE.fingerprint()
 
 
 def test_cv_return_api_exposes_report_through_diagnostics(cv):

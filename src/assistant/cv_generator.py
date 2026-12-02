@@ -528,12 +528,13 @@ def main(argv: list[str] | None = None) -> None:
         polish_with_report,
         tailor_with_report,
     )
+    from assistant.generic_cv import PROFILE_REGISTRY, get_profile
     from assistant.performance import measure_run, measure_stage
 
     parser = argparse.ArgumentParser(
         prog="job-assistant generate",
         description=(
-            "Generate a two-page generic ML CV from a PDF or JSON CV, "
+            "Generate a two-page profile-targeted CV from a PDF or JSON CV, "
             "or tailor it to a job."
         ),
     )
@@ -546,7 +547,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--job",
         type=Path,
-        help="Job description TXT or PDF (omit for the two-page generic ML CV)",
+        help="Job description TXT or PDF (omit for a profile-targeted CV)",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=tuple(PROFILE_REGISTRY),
+        default=None,
+        help=(
+            "Target profile for CVs generated without --job "
+            "(default: generic-ml)"
+        ),
     )
     parser.add_argument("--output", type=Path, required=True, help="Output PDF path")
     parser.add_argument(
@@ -625,12 +635,19 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--refresh-matching requires --job")
     if args.rubric is not None and args.job is None:
         parser.error("--rubric requires --job")
+    if args.profile is not None and args.job is not None:
+        parser.error("--profile is only supported without --job")
     if args.output.suffix.lower() != ".pdf":
         parser.error("--output must be a PDF path")
     generic_mode = args.job is None
+    selected_profile = get_profile(args.profile or "generic-ml")
     explicit_page_override = args.font_size is not None or args.margin_cm is not None
-    page_font_size = args.font_size or (11 if generic_mode else 12)
-    page_margin_cm = args.margin_cm or 1.6
+    page_font_size = args.font_size or (
+        selected_profile.preferred_font_size if generic_mode else 12
+    )
+    page_margin_cm = args.margin_cm or (
+        selected_profile.preferred_margin_cm if generic_mode else 1.6
+    )
     outputs = [
         args.output,
         args.output.with_suffix(".tex"),
@@ -680,7 +697,7 @@ def main(argv: list[str] | None = None) -> None:
             model_identity=identity,
         )
     else:
-        cv, report = polish_with_report(cv, llm)
+        cv, report = polish_with_report(cv, llm, profile=selected_profile)
     report.performance.total_model_calls += import_performance.total_model_calls
     report.performance.stage_seconds.update(import_performance.stage_seconds)
     report.performance.stage_model_calls.update(import_performance.stage_model_calls)
@@ -697,6 +714,7 @@ def main(argv: list[str] | None = None) -> None:
             report,
             args.output,
             page_settings,
+            profile=selected_profile,
             allow_layout_fallback=not explicit_page_override,
         )
     else:
@@ -740,7 +758,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Created {args.output}")
     if generic_mode:
         print(
-            f"Generic ML CV: {report.profile_name}, "
+            f"CV profile: {report.profile_name or selected_profile.name} "
+            f"({report.profile_id or selected_profile.id}), "
             f"{report.final_page_count or 'unverified'} page(s)"
         )
     print(f"Evidence and rewrite report: {report_path}")
