@@ -33,6 +33,7 @@ FIRST_PERSON_START = re.compile(r"^(?:I|Me|My|Mine|We|Us|Our|Ours)\b", re.IGNORE
 THIRD_PERSON_CANDIDATE = re.compile(r"\bthe (?:candidate|applicant)\b", re.IGNORECASE)
 TARGETED_SUMMARY_MAX_SENTENCES = 3
 TARGETED_SUMMARY_MAX_WORDS = 80
+TARGETED_SUMMARY_MIN_STANDALONE_WORDS = 20
 
 
 def mechanical_rejection(sentence: DraftSentence, sources: list[EvidenceItem]) -> str:
@@ -131,10 +132,7 @@ def _compact_targeted_summary(
         sentence_words = len(sentence.text.split())
         if len(selected) >= TARGETED_SUMMARY_MAX_SENTENCES:
             break
-        if (
-            len(selected) >= 2
-            and word_count + sentence_words > TARGETED_SUMMARY_MAX_WORDS
-        ):
+        if selected and word_count + sentence_words > TARGETED_SUMMARY_MAX_WORDS:
             break
         selected.append(sentence)
         word_count += sentence_words
@@ -776,6 +774,12 @@ def rewrite(
     accepted_summary = bool(accepted_summary_sentences) and (
         (len(summaries) == 1 and not summary_invalid)
         or len(accepted_summary_sentences) >= 2
+        or (
+            len(accepted_summary_sentences) == 1
+            and not summary_invalid
+            and len(accepted_summary_sentences[0].text.split())
+            >= TARGETED_SUMMARY_MIN_STANDALONE_WORDS
+        )
     )
     output_bullets = {
         entry.target_id: entry.exported
