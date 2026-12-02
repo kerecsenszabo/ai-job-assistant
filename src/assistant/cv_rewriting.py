@@ -31,6 +31,8 @@ NUMBERS = re.compile(r"(?<!\w)\d+(?:[.,]\d+)*(?:%|\+)?")
 FIRST_PERSON = re.compile(r"\b(?:I|[Mm]e|[Mm]y|[Mm]ine|[Ww]e|[Uu]s|[Oo]ur|[Oo]urs)\b")
 FIRST_PERSON_START = re.compile(r"^(?:I|Me|My|Mine|We|Us|Our|Ours)\b", re.IGNORECASE)
 THIRD_PERSON_CANDIDATE = re.compile(r"\bthe (?:candidate|applicant)\b", re.IGNORECASE)
+TARGETED_SUMMARY_MAX_SENTENCES = 3
+TARGETED_SUMMARY_MAX_WORDS = 80
 
 
 def mechanical_rejection(sentence: DraftSentence, sources: list[EvidenceItem]) -> str:
@@ -117,6 +119,26 @@ def _targeted_summary_rejection(
     if all(set(sentence.source_ids) <= {"summary/0"} for sentence in summaries):
         return "Job-specific summary did not cite selected role or skill evidence."
     return ""
+
+
+def _compact_targeted_summary(
+    summaries: list[DraftSentence],
+) -> list[DraftSentence]:
+    """Keep an ordered, verified summary subset within the target budget."""
+    selected = []
+    word_count = 0
+    for sentence in summaries:
+        sentence_words = len(sentence.text.split())
+        if len(selected) >= TARGETED_SUMMARY_MAX_SENTENCES:
+            break
+        if (
+            len(selected) >= 2
+            and word_count + sentence_words > TARGETED_SUMMARY_MAX_WORDS
+        ):
+            break
+        selected.append(sentence)
+        word_count += sentence_words
+    return selected
 
 
 def rewrite_schema(
@@ -319,7 +341,7 @@ def rewrite(
             summary_instruction = "Return an empty summary_sentences list."
             if rewrite_summary and i == 0:
                 summary_instruction = (
-                    "Also propose two to four summary_sentences entries, each "
+                    "Also propose two to three summary_sentences entries, each "
                     "with a unique id from summary/0 through summary/5, text, and "
                     "source_ids from summary_evidence. All claims must be fully "
                     "supported by those citations; do not infer leadership, experience "
@@ -331,20 +353,22 @@ def rewrite(
                 )
                 if job_specific_summary:
                     summary_instruction += (
-                        " This is a job-specific summary. Lead with the two to four "
-                        "strongest directly or partially supported themes from "
-                        "summary_focus and selected role or skill evidence. Omit source "
-                        "summary details that do not help this job. Do not merely split "
-                        "or copy the original summary sentence by sentence. Keep the "
-                        "Prefer strategic outcomes and core methods; omit secondary "
-                        "implementation details and aim for roughly 45-100 words. Do not "
-                        "combine a tool, platform, domain or outcome from one source "
-                        "with a claim from another unless the cited source states that "
-                        "relationship explicitly. Do not combine evidence from "
-                        "different employers or projects in one sentence. Use the exact "
-                        "tool names and qualifiers present in the cited sources. Avoid "
-                        "umbrella labels such as GenAI unless that exact label appears "
-                        "in the citations."
+                        " This is a job-targeted professional profile. Write a cohesive "
+                        "professional narrative that leads with a role-aligned technical "
+                        "identity, supports it with the strongest evidence from "
+                        "summary_focus and selected experience, and omits details that do "
+                        "not help this job. Sound like a concise senior engineer, not a "
+                        "list of projects or a keyword inventory. Prefer strategic impact, "
+                        "core methods and credible breadth; mention tools only when they "
+                        "materially support the role. Vary sentence openings and connect "
+                        "the sentences logically. Aim for two or three sentences and "
+                        "roughly 45-80 words. Do not combine a tool, platform, domain or "
+                        "outcome from one source with a claim from another unless the "
+                        "cited source states that relationship explicitly. Do not combine "
+                        "evidence from different employers or projects in one sentence. "
+                        "Use the exact tool names and qualifiers present in the cited "
+                        "sources. Avoid umbrella labels such as GenAI unless that exact "
+                        "label appears in the citations."
                     )
                 else:
                     summary_instruction += (
@@ -353,9 +377,9 @@ def rewrite(
                     )
                 if FIRST_PERSON.search(cv.summary):
                     summary_instruction += (
-                        " The source summary uses first person. Every proposed summary "
-                        "sentence MUST begin with 'I ' or 'My '; sentence fragments and "
-                        "third-person phrasing will be rejected."
+                        " The source profile uses a professional first-person voice. "
+                        "Use first person consistently, vary sentence openings, and avoid "
+                        "repetitive 'I...' constructions or sentence fragments."
                     )
                 if granite42_first_person_summary:
                     summary_instruction += (
@@ -719,6 +743,20 @@ def rewrite(
         if verdicts.get(sentence.id) is not None
         and verdicts[sentence.id].status == "supported"
     ]
+    accepted_summary_sentences = _compact_targeted_summary(
+        accepted_summary_sentences
+    )
+    accepted_summary_texts = {
+        sentence.text for sentence in accepted_summary_sentences
+    }
+    for audit in audits:
+        if audit.target_id != "summary" or audit.status != "accepted":
+            continue
+        if audit.proposed in accepted_summary_texts:
+            continue
+        if any(sentence.text == audit.proposed for sentence in summaries):
+            audit.status = "unclear"
+            audit.reason = "Omitted to keep the targeted summary concise."
     voice_rejection = (
         summary_voice_rejection(
             cv.summary,
