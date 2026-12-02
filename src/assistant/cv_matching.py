@@ -9,8 +9,11 @@ from langchain_core.runnables import Runnable
 from assistant.cv_generator import (
     CLIENT_PREFIX,
     CONTEXT_BULLETS,
-    MAX_BULLETS,
     MAX_SKILLS,
+    MIDDLE_ROLE_BULLETS,
+    OLDER_ROLE_BULLETS,
+    RECENT_ROLE_BULLETS,
+    SECONDARY_ROLE_BULLETS,
     TERM,
 )
 from assistant.cv_tailoring_core import (
@@ -728,6 +731,57 @@ def score_matches(
     )
 
 
+def role_bullet_limit(role_position: int, role_count: int) -> int:
+    """Return a tight, recency-aware bullet budget for one experience role."""
+    if role_position <= 0:
+        return RECENT_ROLE_BULLETS
+    if role_position == 1:
+        return SECONDARY_ROLE_BULLETS
+    if role_position == role_count - 1:
+        return OLDER_ROLE_BULLETS
+    return MIDDLE_ROLE_BULLETS
+
+
+def _select_role_bullets(
+    items: list[EvidenceItem],
+    relevance: dict[str, float],
+    limit: int,
+) -> tuple[list[EvidenceItem], list[str]]:
+    """Select relevant bullets while retaining client context and chronology."""
+    anchors: dict[str, EvidenceItem] = {}
+    anchor = None
+    for item in items:
+        if CLIENT_PREFIX.match(item.text):
+            anchor = item
+        elif anchor is not None:
+            anchors[item.id] = anchor
+
+    chosen: dict[str, EvidenceItem] = {}
+    relevant = [item for item in items if relevance.get(item.id, 0) > 0]
+    for item in sorted(relevant, key=lambda entry: -relevance[entry.id]):
+        required = [item]
+        if item.id in anchors:
+            required.append(anchors[item.id])
+        additions = [entry for entry in required if entry.id not in chosen]
+        if len(chosen) + len(additions) <= limit:
+            chosen.update((entry.id, entry) for entry in additions)
+
+    # Keep roles visually present without padding them with unrelated material.
+    context_floor = min(CONTEXT_BULLETS, limit, len(items))
+    if len(chosen) < context_floor:
+        for item in items:
+            if item.id not in chosen and relevance.get(item.id, 0) == 0:
+                chosen[item.id] = item
+                if len(chosen) >= context_floor:
+                    break
+    if not chosen and items:
+        chosen[items[0].id] = items[0]
+
+    ordered = [item for item in items if item.id in chosen]
+    contextual = [item.id for item in ordered if relevance.get(item.id, 0) == 0]
+    return ordered, contextual
+
+
 def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
     report.contextual_evidence_ids = []
     relevance: dict[str, float] = {}
@@ -754,40 +808,19 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
     roles = sorted(
         {item.role_index for item in report.evidence if item.section == "experience"}
     )
-    for role_index in roles:
+    role_count = len(roles)
+    for role_position, role_index in enumerate(roles):
         items = [
             item
             for item in report.evidence
             if item.section == "experience" and item.role_index == role_index
         ]
-        relevant = [item for item in items if relevance.get(item.id, 0) > 0]
-        if relevant:
-            anchors = {}
-            anchor = None
-            for item in items:
-                if CLIENT_PREFIX.match(item.text):
-                    anchor = item
-                elif anchor is not None:
-                    anchors[item.id] = anchor
-            chosen: dict[str, EvidenceItem] = {}
-            ranked = sorted(relevant, key=lambda item: -relevance[item.id])
-            ranked.extend(item for item in items if relevance.get(item.id, 0) == 0)
-            for item in ranked:
-                required = [item]
-                if item.id in anchors:
-                    required.append(anchors[item.id])
-                additions = [entry for entry in required if entry.id not in chosen]
-                if len(chosen) + len(additions) <= MAX_BULLETS:
-                    chosen.update((entry.id, entry) for entry in additions)
-            ordered = [item for item in items if item.id in chosen]
-            selected.extend(ordered)
-            report.contextual_evidence_ids.extend(
-                item.id for item in ordered if relevance.get(item.id, 0) == 0
-            )
-        else:
-            # Keep chronology visible without manufacturing relevance.
-            context = items[:CONTEXT_BULLETS]
-            selected.extend(context)
-            report.contextual_evidence_ids.extend(item.id for item in context)
+        ordered, contextual = _select_role_bullets(
+            items,
+            relevance,
+            role_bullet_limit(role_position, role_count),
+        )
+        selected.extend(ordered)
+        report.contextual_evidence_ids.extend(contextual)
     report.selected_evidence_ids = [item.id for item in selected]
     return selected

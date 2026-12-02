@@ -1462,13 +1462,13 @@ def test_client_context_is_retained_when_anchor_is_not_relevant():
     )
     selected = select_evidence(report)
     assert [item.text for item in selected if item.section == "experience"] == (
-        cv.experience[0].bullets
+        cv.experience[0].bullets[:2]
     )
     assert [
         item_id
         for item_id in report.contextual_evidence_ids
         if item_id.startswith("experience/")
-    ] == ["experience/0/bullets/0", "experience/0/bullets/2"]
+    ] == ["experience/0/bullets/0"]
     source = next(item for item in selected if item.section == "experience")
     proposal = DraftSentence(
         id="b", target_id=source.id, source_ids=[source.id], text="Built a prototype."
@@ -1484,11 +1484,11 @@ def test_selection_caps_skills_and_retains_role_context(cv):
         evidence=source_evidence(cv), requirements=requirements(), matches=mapping
     )
     selected = select_evidence(report)
-    assert len([item for item in selected if item.section == "skills"]) == 20
+    assert len([item for item in selected if item.section == "skills"]) == 14
     assert len([item for item in selected if item.section == "experience"]) == 4
 
 
-def test_selection_prioritizes_matches_then_preserves_context_within_role_budget():
+def test_selection_prioritizes_matches_within_recency_aware_role_budgets():
     cv = CV(
         name="Example",
         experience=[
@@ -1520,33 +1520,19 @@ def test_selection_prioritizes_matches_then_preserves_context_within_role_budget
 
     selected = select_evidence(report)
 
-    assert [item.bullet_index for item in selected if item.role_index == 0] == [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-    ]
-    assert [item.bullet_index for item in selected if item.role_index == 1] == [
-        0,
-        1,
-        2,
-        3,
-    ]
+    assert [item.bullet_index for item in selected if item.role_index == 0] == [6, 7]
+    assert [item.bullet_index for item in selected if item.role_index == 1] == [0, 1]
     assert report.contextual_evidence_ids == [
-        *(f"experience/0/bullets/{index}" for index in range(6)),
-        *(f"experience/1/bullets/{index}" for index in range(4)),
+        "experience/1/bullets/0",
+        "experience/1/bullets/1",
     ]
     assert report.selected_evidence_ids == [item.id for item in selected]
     assert select_evidence(report) == selected
-    assert len(report.contextual_evidence_ids) == 10
+    assert len(report.contextual_evidence_ids) == 2
     assert score_matches(report.requirements, report.matches, report.rubric) == score
 
 
-def test_eight_relevant_bullets_survive_instead_of_being_cut_to_four():
+def test_recent_role_relevant_bullets_are_capped_at_five():
     cv = CV(
         name="Example",
         experience=[
@@ -1567,7 +1553,7 @@ def test_eight_relevant_bullets_survive_instead_of_being_cut_to_four():
     )
     assert [
         item.text for item in select_evidence(report) if item.section == "experience"
-    ] == cv.experience[0].bullets[:8]
+    ] == cv.experience[0].bullets[:5]
     assert report.contextual_evidence_ids == []
 
 

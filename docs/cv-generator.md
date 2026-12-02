@@ -32,8 +32,11 @@ A job description or profile changes emphasis, never candidate facts.
    model verification. Production claims require explicit evidence in work
    experience.
 3. Relevant skills and bullets are selected while preserving chronology and
-   context for unmatched roles.
-4. Selected bullets and the summary may be rewritten with source citations.
+   context for unmatched roles. Job-specific CVs use up to 14 skills and a
+   recency-aware bullet budget of 5/4/3/2 for the newest through oldest roles.
+4. A job-targeted summary leads with the strongest supported requirements and is
+   limited to roughly 45-65 words. Selected bullets and the summary may be
+   rewritten with source citations.
    Unsupported numbers, terms, ownership, scale, or prototype-to-production
    upgrades are rejected. Unsafe wording falls back to the original and is
    recorded in the report.
@@ -43,6 +46,10 @@ profile. It preserves at least one bullet per role, rewrites supported content,
 and trims optional material to fit two A4 pages. Both modes preserve contact
 details, employers, roles, dates, education, languages, publications, and
 certifications from the source.
+
+Targeted runs warn when required or eligibility requirements have no supported
+CV evidence. These critical gaps are also listed in `critical_gap_ids` in the
+report.
 
 Skills are evidence-backed. The generator recognizes relevant tools and
 practices in the source, promotes supported job requirements when present, and

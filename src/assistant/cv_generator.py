@@ -45,9 +45,12 @@ MODELS_WITHOUT_STRUCTURED_OUTPUT = {"qwen3.5:2b", "qwen3.5:4b"}
 CONTEXT_TOKENS = 20000
 # Models that answer with an empty string when reasoning is switched off.
 REASONING_REQUIRED = ("gpt-oss",)
-MAX_SKILLS = 20
-MAX_BULLETS = 8
-CONTEXT_BULLETS = 4
+MAX_SKILLS = 14
+RECENT_ROLE_BULLETS = 5
+SECONDARY_ROLE_BULLETS = 4
+MIDDLE_ROLE_BULLETS = 3
+OLDER_ROLE_BULLETS = 2
+CONTEXT_BULLETS = 2
 
 
 def supports_structured_output(model_name: str) -> bool:

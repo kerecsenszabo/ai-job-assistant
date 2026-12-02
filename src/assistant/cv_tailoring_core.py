@@ -179,6 +179,7 @@ class TailoringReport(StrictModel):
     selection_scores: dict[str, float] = Field(default_factory=dict)
     contextual_evidence_ids: list[str] = Field(default_factory=list)
     unresolved_eligibility_ids: list[str] = Field(default_factory=list)
+    critical_gap_ids: list[str] = Field(default_factory=list)
     rewrites: list[RewriteAudit] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     invalid_rewrite_response: str | None = None

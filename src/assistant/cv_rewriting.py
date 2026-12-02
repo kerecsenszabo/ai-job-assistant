@@ -23,6 +23,7 @@ from assistant.cv_tailoring_core import (
     RewriteAudit,
     SentenceVerdict,
     TailoringReport,
+    normalized,
     request,
 )
 
@@ -56,6 +57,63 @@ def summary_voice_rejection(original: str, proposed: str) -> str:
         not FIRST_PERSON.search(proposed) or THIRD_PERSON_CANDIDATE.search(proposed)
     ):
         return "Summary changed the source's first-person voice."
+    return ""
+
+
+def _summary_focus(report: TailoringReport, limit: int = 5) -> list[dict]:
+    """Return the strongest supported job themes for a targeted summary."""
+    matches = {match.requirement_id: match for match in report.matches}
+    importance_rank = {
+        "required": 0,
+        "eligibility": 1,
+        "preferred": 2,
+        "responsibility": 3,
+    }
+    status_rank = {"direct": 0, "partial": 1}
+    candidates = []
+    for requirement in report.requirements:
+        match = matches.get(requirement.id)
+        if match is None or match.status not in status_rank:
+            continue
+        candidates.append(
+            (
+                status_rank[match.status],
+                importance_rank.get(requirement.importance, 9),
+                report.rubric.weight(requirement),
+                requirement.id,
+                requirement,
+                match,
+            )
+        )
+    candidates.sort(key=lambda item: item[:4])
+    return [
+        {
+            "requirement_id": requirement.id,
+            "importance": requirement.importance,
+            "status": match.status,
+            "text": requirement.text,
+        }
+        for _, _, _, _, requirement, match in candidates[:limit]
+    ]
+
+
+def _targeted_summary_rejection(
+    original: str,
+    summaries: list[DraftSentence],
+    *,
+    job_specific: bool,
+) -> str:
+    if not job_specific or not summaries:
+        return ""
+    if len(summaries) > 3:
+        return "Job-specific summary must contain at most three sentences."
+    proposed = " ".join(sentence.text for sentence in summaries)
+    if len(proposed.split()) > 65:
+        return "Job-specific summary must contain at most 65 words."
+    if normalized(proposed) == normalized(original):
+        return "Job-specific summary repeated the source summary unchanged."
+    if all(set(sentence.source_ids) <= {"summary/0"} for sentence in summaries):
+        return "Job-specific summary did not cite selected role or skill evidence."
     return ""
 
 
@@ -202,6 +260,9 @@ def rewrite(
         "summary_evidence": [item.model_dump() for item in selected]
         + [item.model_dump() for item in report.evidence if item.section == "summary"],
     }
+    job_specific_summary = description is not None
+    if job_specific_summary:
+        data["summary_focus"] = _summary_focus(report)
     summary_sources = {item["id"] for item in data["summary_evidence"]}
     raw_draft: list[str] = []
     raw_review: list[str] = []
@@ -252,21 +313,31 @@ def rewrite(
             summary_instruction = "Return an empty summary_sentences list."
             if rewrite_summary and i == 0:
                 summary_instruction = (
-                    "Also propose up to six summary_sentences entries, each "
+                    "Also propose two to three summary_sentences entries, each "
                     "with a unique id from summary/0 through summary/5, text, and "
                     "source_ids from summary_evidence. All claims must be fully "
                     "supported by those citations; do not infer leadership, experience "
                     "duration, expertise or production deployment. Preserve the "
-                    "depth, scope, and completeness of the original summary; do not "
-                    "truncate or over-condense it. Preserve the original summary voice. "
-                    "If it already fits the target profile, make only subtle, useful "
-                    "refinements "
-                    "or keep it; otherwise emphasize supported, relevant strengths "
-                    "while maintaining comprehensive coverage of the candidate's background. "
+                    "original summary voice. Keep the complete proposed summary at or "
+                    "below 90 words. "
                     "Do not insert target keywords without citing candidate evidence "
                     "for each claim. "
                     "Never mention a hiring company."
                 )
+                if job_specific_summary:
+                    summary_instruction += (
+                        " This is a job-specific summary. Lead with the two or three "
+                        "strongest directly or partially supported themes from "
+                        "summary_focus and selected role or skill evidence. Omit source "
+                        "summary details that do not help this job. Do not merely split "
+                        "or copy the original summary sentence by sentence. Keep the "
+                        "complete targeted summary between 45 and 65 words."
+                    )
+                else:
+                    summary_instruction += (
+                        " This is a generic profile summary. Emphasize broad, relevant "
+                        "strengths without mentioning a particular employer or vacancy."
+                    )
                 if granite42_first_person_summary:
                     summary_instruction += (
                         " Preserve key points from the source summary in first-person "
@@ -484,6 +555,29 @@ def rewrite(
             report.invalid_rewrite_response = (
                 raw_draft[-1] if raw_draft else draft.model_dump_json()
             )
+
+        summary_rejection = _targeted_summary_rejection(
+            cv.summary,
+            summaries,
+            job_specific=job_specific_summary,
+        )
+        if summary_rejection:
+            summary_invalid = True
+            problems.append(summary_rejection)
+            for sentence in summaries:
+                record_audit(
+                    "summary",
+                    sentence.source_ids,
+                    sentence.text,
+                    "rejected",
+                    summary_rejection,
+                )
+            summaries.clear()
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate.target_id != "summary"
+            ]
 
     verdicts: dict[str, SentenceVerdict] = {}
     if candidates:

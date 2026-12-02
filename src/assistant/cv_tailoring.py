@@ -140,6 +140,26 @@ def _tailor_with_report(
     report.match_percent, report.must_have_percent = score_matches(
         job.requirements, matches, report.rubric
     )
+    matches_by_id = {match.requirement_id: match for match in matches}
+    critical_gaps = [
+        requirement
+        for requirement in job.requirements
+        if requirement.importance in ("required", "eligibility")
+        and matches_by_id[requirement.id].status in ("not_evidenced", "unclear")
+    ]
+    report.critical_gap_ids = [item.id for item in critical_gaps]
+    if critical_gaps:
+        shown = critical_gaps[:5]
+        details = "; ".join(
+            f"{item.id}: {' '.join(item.text.split())[:140]}" for item in shown
+        )
+        remaining = len(critical_gaps) - len(shown)
+        suffix = f"; and {remaining} more" if remaining else ""
+        report.warnings.append(
+            "Critical gaps: "
+            f"{len(critical_gaps)} required or eligibility requirement(s) lack "
+            f"supported CV evidence. {details}{suffix}"
+        )
     report.unresolved_eligibility_ids = [
         match.requirement_id
         for requirement, match in zip(job.requirements, matches)

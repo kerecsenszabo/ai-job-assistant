@@ -607,7 +607,9 @@ def select_job_skills(
         (item for item in candidates if not item.mentioned_in_jd),
         key=lambda item: (-item.score, item.item.id),
     )
-    reserve = min(max(1, limit // 4), len(unmentioned))
+    # Keep a small amount of broader context, but reserve most slots for
+    # requirements the job explicitly names.
+    reserve = min(max(1, limit // 6), 2, len(unmentioned))
     primary = jd[: max(0, limit - reserve)]
     secondary = unmentioned[:reserve]
     chosen = _interleave(primary, secondary, limit)
