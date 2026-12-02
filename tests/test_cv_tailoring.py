@@ -45,6 +45,7 @@ from assistant.generic_cv import (
     get_profile,
     select_generic_evidence,
 )
+from assistant.cv_skills import select_job_skills
 
 
 @pytest.fixture
@@ -240,7 +241,8 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     result, report = tailor_with_report(
         cv, "Python required; Kubernetes preferred.", llm, diagnostics
     )
-    assert result.skills == ["Python", "SQL", "AWS"]
+    assert result.skills[:2] == ["Python", "Data Pipelines"]
+    assert set(result.skills[2:]) == {"SQL", "AWS"}
     assert result.experience[0].bullets == [
         "Maintained reports.",
         "Developed Python ETL pipelines.",
@@ -249,9 +251,18 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     assert result.summary == "I build Python ETL pipelines."
     assert report.match_percent == 75
     assert report.must_have_percent == 100
-    assert report.contextual_evidence_ids == [
-        "skills/1",
-        "skills/2",
+    contextual_skills = [
+        item_id
+        for item_id in report.contextual_evidence_ids
+        if item_id.startswith("skills/")
+    ]
+    evidence_by_id = {item.id: item for item in report.evidence}
+    assert {evidence_by_id[item_id].text for item_id in contextual_skills} == {
+        "Data Pipelines",
+        "SQL",
+        "AWS",
+    }
+    assert report.contextual_evidence_ids[-3:] == [
         "experience/0/bullets/0",
         "experience/1/bullets/0",
         "experience/1/bullets/1",
@@ -1420,12 +1431,15 @@ def test_client_context_is_retained_when_anchor_is_not_relevant():
         evidence=source_evidence(cv), requirements=requirements()[:1], matches=mapping
     )
     selected = select_evidence(report)
-    assert [item.text for item in selected] == cv.experience[0].bullets
-    assert report.contextual_evidence_ids == [
-        "experience/0/bullets/0",
-        "experience/0/bullets/2",
-    ]
-    source = selected[0]
+    assert [item.text for item in selected if item.section == "experience"] == (
+        cv.experience[0].bullets
+    )
+    assert [
+        item_id
+        for item_id in report.contextual_evidence_ids
+        if item_id.startswith("experience/")
+    ] == ["experience/0/bullets/0", "experience/0/bullets/2"]
+    source = next(item for item in selected if item.section == "experience")
     proposal = DraftSentence(
         id="b", target_id=source.id, source_ids=[source.id], text="Built a prototype."
     )
@@ -1521,14 +1535,19 @@ def test_eight_relevant_bullets_survive_instead_of_being_cut_to_four():
         requirements=requirements()[:1],
         matches=mapping,
     )
-    assert [item.text for item in select_evidence(report)] == cv.experience[0].bullets[
-        :8
-    ]
+    assert [
+        item.text for item in select_evidence(report) if item.section == "experience"
+    ] == cv.experience[0].bullets[:8]
     assert report.contextual_evidence_ids == []
 
 
 def test_general_polish_preserves_structure_and_rejects_invention(cv):
-    selected = [item for item in source_evidence(cv) if item.section == "experience"]
+    selection_report = TailoringReport(evidence=source_evidence(cv))
+    selected = [
+        item
+        for item in select_generic_evidence(cv, selection_report)
+        if item.section == "experience"
+    ]
     proposal = {
         "bullets": {
             item.id: {
@@ -1546,7 +1565,13 @@ def test_general_polish_preserves_structure_and_rejects_invention(cv):
     }
     llm, _ = fake_llm([proposal, verdict])
     result, report = polish_with_report(cv, llm)
-    assert result == cv
+    assert set(cv.skills) <= set(result.skills)
+    assert "Data Pipelines" in result.skills
+    data_pipelines_id = next(
+        item.id for item in report.evidence if item.text == "Data Pipelines"
+    )
+    assert data_pipelines_id not in report.omitted_evidence_ids
+    assert result.model_copy(update={"skills": cv.skills}) == cv
     rejected = next(
         item for item in report.rewrites if item.target_id == selected[0].id
     )
@@ -1590,27 +1615,28 @@ def test_profiles_rank_the_same_evidence_for_different_targets():
     ai_report = TailoringReport(evidence=source_evidence(profile_cv))
     ml_report = TailoringReport(evidence=source_evidence(profile_cv))
 
-    ai_selected = select_generic_evidence(
-        profile_cv, ai_report, AI_ENGINEERING_PROFILE
-    )
-    ml_selected = select_generic_evidence(
-        profile_cv, ml_report, ML_ENGINEERING_PROFILE
-    )
+    ai_selected = select_generic_evidence(profile_cv, ai_report, AI_ENGINEERING_PROFILE)
+    ml_selected = select_generic_evidence(profile_cv, ml_report, ML_ENGINEERING_PROFILE)
 
     ai_top_skills = [
-        item.text for item in ai_selected if item.section == "skills"
+        item.text
+        for item in ai_selected
+        if item.section == "skills" and item.text in profile_cv.skills
     ][:2]
     ml_top_skills = [
-        item.text for item in ml_selected if item.section == "skills"
+        item.text
+        for item in ml_selected
+        if item.section == "skills" and item.text in profile_cv.skills
     ][:2]
     assert set(ai_top_skills) == {"RAG", "Agent orchestration"}
     assert set(ml_top_skills) == {"scikit-learn", "Feature engineering"}
     rag_id = "experience/0/bullets/0"
     classical_id = "experience/0/bullets/2"
     assert ai_report.selection_scores[rag_id] > ml_report.selection_scores[rag_id]
-    assert ml_report.selection_scores[classical_id] > ai_report.selection_scores[
-        classical_id
-    ]
+    assert (
+        ml_report.selection_scores[classical_id]
+        > ai_report.selection_scores[classical_id]
+    )
 
 
 def test_polish_report_records_the_selected_profile():
@@ -2224,3 +2250,227 @@ def test_skills_mentioned_in_requirement_criteria_options_are_selected(cv):
     selected_skills = [item.text for item in selected if item.section == "skills"]
     assert "Databricks" in selected_skills
     assert "Apache Spark" in selected_skills
+
+
+def test_job_skills_promote_supported_requirements_and_mix_off_jd_context():
+    cv = CV(
+        name="Example",
+        skills=["Python", "MLflow", "Kubernetes"],
+        experience=[
+            Experience(
+                company="Example Co",
+                role="AI Engineer",
+                dates="2024 - Present",
+                bullets=["Built RAG pipelines using LangChain."],
+            )
+        ],
+    )
+    rag = Requirement(
+        id="r0",
+        text="Build Retrieval Augmented Generation (RAG) applications",
+        quote="Build Retrieval Augmented Generation (RAG) applications",
+        importance="required",
+        criteria=[
+            RequirementCriterion(
+                id="c0",
+                text="RAG applications",
+                quote="Build Retrieval Augmented Generation (RAG) applications",
+                kind="technology",
+                options=["Retrieval Augmented Generation (RAG)"],
+            )
+        ],
+    )
+    mcp = Requirement(
+        id="r1",
+        text="Understand MCPs",
+        quote="Understand MCPs",
+        importance="preferred",
+        criteria=[
+            RequirementCriterion(
+                id="c1",
+                text="MCP",
+                quote="Understand MCPs",
+                kind="technology",
+                options=["MCPs"],
+            )
+        ],
+    )
+    mapping = [
+        RequirementMatch(
+            requirement_id="r0",
+            status="not_evidenced",
+            evidence_ids=[],
+            explanation="The exact long-form option was not matched.",
+            criteria_matches=[
+                CriterionMatch(
+                    criterion_id="c0",
+                    status="not_evidenced",
+                    evidence_ids=[],
+                    explanation="The exact long-form option was not matched.",
+                )
+            ],
+        ),
+        RequirementMatch(
+            requirement_id="r1",
+            status="not_evidenced",
+            evidence_ids=[],
+            explanation="No MCP evidence.",
+            criteria_matches=[
+                CriterionMatch(
+                    criterion_id="c1",
+                    status="not_evidenced",
+                    evidence_ids=[],
+                    explanation="No MCP evidence.",
+                )
+            ],
+        ),
+    ]
+    report = TailoringReport(
+        evidence=source_evidence(cv),
+        requirements=[rag, mcp],
+        matches=mapping,
+    )
+
+    selected = select_evidence(report)
+    selected_skills = [item.text for item in selected if item.section == "skills"]
+
+    assert "RAG" in selected_skills
+    assert "MCP" not in selected_skills
+    assert "MLflow" in selected_skills
+    rag_item = next(item for item in report.evidence if item.text == "RAG")
+    assert rag_item.source_ids == ["experience/0/bullets/0"]
+
+
+def test_job_skills_reserve_some_slots_for_unmentioned_relevant_skills():
+    cv = CV(
+        name="Example",
+        skills=["Python", "RAG", "LLMs", "LangChain", "MLflow", "Kubernetes"],
+    )
+    requirements = []
+    matches = []
+    for index, label in enumerate(("Python", "RAG", "LLMs", "LangChain")):
+        requirements.append(
+            Requirement(
+                id=f"r{index}",
+                text=label,
+                quote=label,
+                importance="required",
+                criteria=[
+                    RequirementCriterion(
+                        id=f"c{index}",
+                        text=label,
+                        quote=label,
+                        kind="technology",
+                        options=[label],
+                    )
+                ],
+            )
+        )
+        matches.append(
+            RequirementMatch(
+                requirement_id=f"r{index}",
+                status="direct",
+                evidence_ids=["skills/0"],
+                explanation="Supported.",
+                criteria_matches=[
+                    CriterionMatch(
+                        criterion_id=f"c{index}",
+                        status="direct",
+                        evidence_ids=["skills/0"],
+                        explanation="Supported.",
+                    )
+                ],
+            )
+        )
+    report = TailoringReport(
+        evidence=source_evidence(cv), requirements=requirements, matches=matches
+    )
+
+    selection = select_job_skills(
+        report,
+        profile_id=GENERIC_ML_PROFILE.id,
+        weights=GENERIC_ML_PROFILE.effective_term_weights,
+        limit=4,
+    )
+    labels = [item.text for item in selection.items]
+
+    assert len(labels) == 4
+    assert {"RAG", "LLMs"} <= set(labels)
+    assert any(label in {"MLflow", "Kubernetes"} for label in labels)
+
+
+def test_job_skills_preserve_unknown_supported_requirement_tools():
+    cv = CV(
+        name="Example",
+        skills=["Python"],
+        experience=[
+            Experience(
+                company="Example Co",
+                role="Data Engineer",
+                dates="2024 - Present",
+                bullets=["Migrated reporting workloads to Snowflake."],
+            )
+        ],
+    )
+    requirement = Requirement(
+        id="r0",
+        text="Snowflake",
+        quote="Snowflake",
+        importance="required",
+        criteria=[
+            RequirementCriterion(
+                id="c0",
+                text="Snowflake",
+                quote="Snowflake",
+                kind="technology",
+                options=["Snowflake"],
+            )
+        ],
+    )
+    report = TailoringReport(
+        evidence=source_evidence(cv),
+        requirements=[requirement],
+        matches=[
+            RequirementMatch(
+                requirement_id="r0",
+                status="direct",
+                evidence_ids=["experience/0/bullets/0"],
+                explanation="Explicit Snowflake experience.",
+                criteria_matches=[
+                    CriterionMatch(
+                        criterion_id="c0",
+                        status="direct",
+                        evidence_ids=["experience/0/bullets/0"],
+                        explanation="Explicit Snowflake experience.",
+                    )
+                ],
+            )
+        ],
+    )
+
+    selected = select_evidence(report)
+
+    assert "Snowflake" in [item.text for item in selected if item.section == "skills"]
+
+
+def test_profile_skills_discover_cool_skills_from_evidence_without_a_jd():
+    cv = CV(
+        name="Example",
+        skills=["Python", "SQL"],
+        experience=[
+            Experience(
+                company="Example Co",
+                role="AI Engineer",
+                dates="2024 - Present",
+                bullets=["Built RAG pipelines with embeddings and a vector database."],
+            )
+        ],
+    )
+    report = TailoringReport(evidence=source_evidence(cv))
+
+    selected = select_generic_evidence(cv, report, AI_ENGINEERING_PROFILE)
+    selected_skills = [item.text for item in selected if item.section == "skills"]
+
+    assert {"RAG", "Vector Databases", "Embeddings"} <= set(selected_skills[:3])
+    derived = next(item for item in report.evidence if item.text == "RAG")
+    assert derived.source_ids == ["experience/0/bullets/0"]

@@ -723,8 +723,6 @@ def score_matches(
 def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
     report.contextual_evidence_ids = []
     relevance: dict[str, float] = {}
-    named_skills: set[str] = set()
-    evidence_by_id = {item.id: item for item in report.evidence}
     requirements = {item.id: item for item in report.requirements}
     for match in report.matches:
         if match.status not in ("direct", "partial"):
@@ -734,59 +732,17 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
             relevance[source_id] = relevance.get(source_id, 0) + (
                 report.rubric.weight(requirements[match.requirement_id]) * credit
             )
-            if source_id in evidence_by_id:
-                cited_item = evidence_by_id[source_id]
-                for item in report.evidence:
-                    if item.section == "skills" and mentions(
-                        cited_item.text.replace("-", " "),
-                        item.text.replace("-", " "),
-                    ):
-                        named_skills.add(item.id)
-                        relevance[item.id] = relevance.get(item.id, 0) + (
-                            0.5
-                            * report.rubric.weight(requirements[match.requirement_id])
-                            * credit
-                        )
-        requirement = requirements[match.requirement_id]
-        for item in report.evidence:
-            if item.section == "skills" and (
-                mentions(
-                    requirement.quote.replace("-", " "),
-                    item.text.replace("-", " "),
-                )
-                or mentions(
-                    requirement.text.replace("-", " "),
-                    item.text.replace("-", " "),
-                )
-                or any(
-                    mentions(c.quote.replace("-", " "), item.text.replace("-", " "))
-                    or mentions(c.text.replace("-", " "), item.text.replace("-", " "))
-                    or any(
-                        mentions(opt.replace("-", " "), item.text.replace("-", " "))
-                        for opt in c.options
-                    )
-                    for c in requirement.criteria
-                )
-            ):
-                named_skills.add(item.id)
-                relevance[item.id] = relevance.get(item.id, 0) + (
-                    report.rubric.weight(requirement) * credit
-                )
-    selected = []
-    limits = {"skills": MAX_SKILLS}
-    for section, limit in limits.items():
-        items = [item for item in report.evidence if item.section == section]
-        relevant = [item for item in items if relevance.get(item.id, 0) > 0]
-        ranked = sorted(
-            relevant,
-            key=lambda item: (item.id not in named_skills, -relevance[item.id]),
-        )
-        ranked.extend(item for item in items if relevance.get(item.id, 0) == 0)
-        chosen = ranked[:limit]
-        selected.extend(chosen)
-        report.contextual_evidence_ids.extend(
-            item.id for item in chosen if relevance.get(item.id, 0) == 0
-        )
+    from assistant.generic_cv import GENERIC_ML_PROFILE
+    from assistant.cv_skills import select_job_skills
+
+    skill_selection = select_job_skills(
+        report,
+        profile_id=GENERIC_ML_PROFILE.id,
+        weights=GENERIC_ML_PROFILE.effective_term_weights,
+        limit=MAX_SKILLS,
+    )
+    selected = list(skill_selection.items)
+    report.contextual_evidence_ids.extend(skill_selection.contextual_ids)
     roles = sorted(
         {item.role_index for item in report.evidence if item.section == "experience"}
     )

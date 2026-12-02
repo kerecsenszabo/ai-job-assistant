@@ -139,6 +139,9 @@ Three profiles are built in:
 Profiles change evidence ranking, summary emphasis and report metadata while
 preserving the same factual audit. Use `--job` when
 you have an actual posting; job requirements remain the primary signal there.
+The skills section promotes requirement-backed skills and reserves room for
+relevant, high-signal skills the posting did not mention. Without a job, it is
+ranked for the selected agentic-AI, generative-AI or ML-engineering profile.
 Generation never authorizes new achievements, metrics, or skills. The output
 uses a clean, ATS-friendly layout; it does not reproduce the input PDF design.
 Scanned PDFs need OCR before import.

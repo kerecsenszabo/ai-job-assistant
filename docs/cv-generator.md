@@ -46,7 +46,10 @@ new candidate facts. The job pipeline:
    all-of groups need every option. Production claims need explicit production
    evidence for the named technology in work experience.
 3. Computes weighted source-evidence coverage, then selects relevant skills and
-   bullets while preserving chronology and context for unmatched roles.
+   bullets while preserving chronology and context for unmatched roles. Skills
+   named by supported JD requirements are promoted even when they were omitted
+   from the source skills list; the selector also reserves roughly one quarter
+   of the section for profile-relevant skills the JD did not mention.
 4. Rewrites selected bullets and the summary with source citations. Independent
    claim review and mechanical checks reject unsupported numbers, named terms,
    ownership, scale and prototype-to-production upgrades. Rejected or unclear
@@ -73,6 +76,16 @@ the profile. Content is then progressively reduced until the PDF fits two pages.
 Both modes preserve contact details, employers, roles, dates, education,
 languages, publications and certifications from the structured source.
 
+Skill generation is evidence-backed in both modes. A curated vocabulary of
+agentic AI, generative AI, LLM/RAG and ML-engineering skills is used to recognise
+tools and practices already present in the summary, skills or experience text.
+A concise canonical label can therefore be added when the experience supports
+it, without copying an unrelated JD keyword or inventing a skill. With a JD,
+supported requirement tools and practices lead the section and are mixed with
+relevant off-JD skills. Without a JD, skills are ranked by the selected profile
+and a curated relevance/coolness score, with derived skills linked back to their
+source evidence in the report.
+
 Built-in profiles are `generic-ml`, `ai-engineering-agentic` and
 `ml-engineering-pipelines`. They change domain term weights, summary context,
 and the profile identifier and fingerprint stored in the report. They do not
@@ -80,7 +93,7 @@ change the rendering schema or factual safeguards.
 `--profile` is accepted only without `--job`; an actual posting remains the
 primary targeting signal.
 
-Tailoring selects up to 14 skills and 6 bullets per matched
+Tailoring selects up to 20 skills and 6 bullets per matched
 role, with up to 2 original context bullets for unmatched roles. The targeted
 layout defaults to 12pt A4 with 1.6 cm margins. The generic ML layout defaults
 to 11pt A4 with 1.6 cm margins, and may use 11pt or 10pt with tighter margins if

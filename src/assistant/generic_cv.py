@@ -11,6 +11,7 @@ from pathlib import Path
 import pdfplumber
 
 from assistant.cv_generator import CLIENT_PREFIX, CV, PageSettings, to_latex, write_pdf
+from assistant.cv_skills import select_profile_skills
 from assistant.cv_tailoring_core import EvidenceItem, TailoringReport
 
 
@@ -495,17 +496,16 @@ def select_generic_evidence(
         total=profile.source_bullet_pool,
     )
 
-    selected_text = "\n".join(item.text for item in selected_sources).casefold()
-    skill_items = [item for item in report.evidence if item.section == "skills"]
-    skill_scores = {
-        item.id: _evidence_score(item, weights)
-        + (2.0 if item.text.casefold() in selected_text else 0.0)
-        for item in skill_items
-    }
-    selected_skills = sorted(
-        skill_items,
-        key=lambda item: (-skill_scores[item.id], item.id),
-    )[: profile.skill_limit]
+    selected_text = "\n".join(item.text for item in selected_sources)
+    skill_selection = select_profile_skills(
+        report,
+        profile_id=profile.id,
+        weights=weights,
+        limit=profile.skill_limit,
+        selected_text=selected_text,
+    )
+    report.selection_scores.update(skill_selection.scores)
+    selected_skills = skill_selection.items
     grouped_experience: list[EvidenceItem] = []
     for role_index in sorted(roles):
         role_selected = [item for item in selected_sources if item.role_index == role_index]
@@ -519,7 +519,8 @@ def select_generic_evidence(
     selected = [*selected_skills, *grouped_experience]
     report.selected_evidence_ids = [item.id for item in selected]
     report.exported_evidence_ids = report.selected_evidence_ids.copy()
-    covered = {
+    skill_items = [item for item in report.evidence if item.section == "skills"]
+    covered = {item.id for item in selected} | {
         item_id
         for item in selected
         for item_id in (item.source_ids or [item.id])
