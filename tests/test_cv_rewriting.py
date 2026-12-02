@@ -246,7 +246,7 @@ def test_prompt_requests_actual_experience_rewriting_in_both_modes(setup, descri
     if description is None:
         assert "Use general-purpose wording" in instruction
     else:
-        assert "Emphasize facts relevant to the job" in instruction
+        assert "Emphasize facts relevant to the target context" in instruction
     assert result.experience[0].bullets == CHANGED
 
 
@@ -341,7 +341,7 @@ def test_summary_sentences_can_share_first_person_voice(setup):
     assert not diagnostics.summary_fallback
 
 
-def test_mechanically_rejected_summary_gets_focused_retry(setup):
+def test_mechanically_rejected_summary_falls_back_without_recovery(setup):
     draft = proposal(ORIGINALS)
     draft["summary_sentences"] = [
         {
@@ -350,187 +350,18 @@ def test_mechanically_rejected_summary_gets_focused_retry(setup):
             "text": "I have 9+ years of Python experience.",
         },
     ]
-    corrected = {
-        "summary_sentences": [
-            {
-                "id": "summary/0",
-                "source_ids": [IDS[0]],
-                "text": "I build Python pipelines.",
-            },
-        ]
-    }
     result, report, diagnostics, calls = run(
-        setup, [draft, corrected, verdicts(["summary/0"])], description="Python role"
-    )
-    assert result.summary == "I build Python pipelines."
-    assert not diagnostics.summary_fallback
-    assert [
-        audit.status for audit in report.rewrites if audit.target_id == "summary"
-    ] == [
-        "rejected",
-        "accepted",
-    ]
-    assert calls[1][1]["format"]["properties"]["summary_sentences"]["maxItems"] == 6
-    assert (
-        calls[1][1]["format"]["properties"]["summary_sentences"]["items"]["properties"][
-            "text"
-        ]["pattern"]
-        == r"^[^0-9]*\S[^0-9]*$"
-    )
-    assert calls[2][1]["format"]["properties"]["verdicts"]["required"] == ["summary/0"]
-
-
-def test_supported_third_person_retry_keeps_source_summary(setup):
-    draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {
-            "id": "summary/0",
-            "source_ids": [IDS[0]],
-            "text": "I have 9+ years of experience.",
-        },
-    ]
-    retry = {
-        "summary_sentences": [
-            {
-                "id": "summary/0",
-                "source_ids": [IDS[0]],
-                "text": "The candidate builds Python pipelines.",
-            },
-        ]
-    }
-    result, report, diagnostics, calls = run(
-        setup, [draft, retry], description="Python role"
-    )
-    assert result.summary == setup[0].summary
-    assert diagnostics.summary_fallback
-    assert len(calls) == 2
-    assert [
-        audit.status for audit in report.rewrites if audit.target_id == "summary"
-    ] == ["rejected", "rejected"]
-    assert "first-person voice" in report.rewrites[-1].reason
-    assert report.rewrites[-1].exported == setup[0].summary
-
-
-def test_retry_rejection_keeps_original_summary_and_bullets(setup):
-    draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {
-            "id": "summary/0",
-            "source_ids": [IDS[0]],
-            "text": "I have 9+ years of experience.",
-        },
-    ]
-    retry = {
-        "summary_sentences": [
-            {
-                "id": "summary/0",
-                "source_ids": [IDS[0]],
-                "text": "I build 99 Python pipelines.",
-            },
-        ]
-    }
-    result, report, diagnostics, calls = run(
-        setup, [draft, retry], description="Python role"
+        setup, [draft], description="Python role"
     )
     assert result.summary == setup[0].summary
     assert result.experience[0].bullets == ORIGINALS
     assert diagnostics.summary_fallback
-    assert len(calls) == 2
+    assert len(calls) == 1
     assert all(
         audit.status == "rejected" and audit.exported == setup[0].summary
         for audit in report.rewrites
         if audit.target_id == "summary"
     )
-
-
-def test_retry_unchanged_source_needs_no_review(setup):
-    draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {
-            "id": "summary/0",
-            "source_ids": [IDS[0]],
-            "text": "I have 9+ years of experience.",
-        },
-    ]
-    retry = {
-        "summary_sentences": [
-            {"id": "summary/0", "source_ids": ["summary/0"], "text": setup[0].summary},
-        ]
-    }
-    result, _, diagnostics, calls = run(
-        setup, [draft, retry], description="Python role"
-    )
-    assert result.summary == setup[0].summary
-    assert not diagnostics.summary_fallback
-    assert len(calls) == 2
-
-
-def test_retry_review_rejection_still_falls_back(setup):
-    draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {
-            "id": "summary/0",
-            "source_ids": [IDS[0]],
-            "text": "I have 9+ years of experience.",
-        },
-    ]
-    retry = {
-        "summary_sentences": [
-            {
-                "id": "summary/0",
-                "source_ids": [IDS[0]],
-                "text": "I develop Python pipelines.",
-            },
-        ]
-    }
-    review = verdicts(["summary/0"])
-    review["verdicts"]["summary/0"]["status"] = "unsupported"
-    result, report, diagnostics, _ = run(
-        setup, [draft, retry, review], description="Python role"
-    )
-    assert result.summary == setup[0].summary
-    assert diagnostics.summary_fallback
-    assert [
-        audit.status for audit in report.rewrites if audit.target_id == "summary"
-    ] == [
-        "rejected",
-        "rejected",
-    ]
-
-
-def test_retry_supersedes_initially_accepted_summary_sentence(setup):
-    draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {
-            "id": "summary/0",
-            "source_ids": [IDS[0]],
-            "text": "I develop Python pipelines.",
-        },
-        {
-            "id": "summary/1",
-            "source_ids": [IDS[1]],
-            "text": "I have 9+ years of SQL experience.",
-        },
-    ]
-    retry = {
-        "summary_sentences": [
-            {
-                "id": "summary/0",
-                "source_ids": [IDS[0]],
-                "text": "I build Python pipelines.",
-            },
-        ]
-    }
-    result, report, diagnostics, _ = run(
-        setup,
-        [draft, verdicts(["summary/0"]), retry, verdicts(["summary/0"])],
-        description="Python role",
-    )
-    assert result.summary == "I build Python pipelines."
-    assert not diagnostics.summary_fallback
-    audits = [audit for audit in report.rewrites if audit.target_id == "summary"]
-    assert [audit.status for audit in audits] == ["rejected", "unclear", "accepted"]
-    assert audits[1].exported == setup[0].summary
 
 
 @pytest.mark.parametrize("response", ["not JSON", "[]", '{"bullets": null}', "{}"])

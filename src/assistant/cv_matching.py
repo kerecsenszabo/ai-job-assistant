@@ -419,7 +419,11 @@ def semantic_decisions(
     llm: Runnable,
     tasks: list[dict],
     candidates: dict[str, list[EvidenceItem]],
+    *,
+    retries: int = 0,
 ) -> list[CriterionMatch]:
+    if retries < 0:
+        raise ValueError("Model retries cannot be negative.")
     criterion_aliases = {f"c{index}": task["id"] for index, task in enumerate(tasks)}
     originals = {item.id: item for items in candidates.values() for item in items}
     evidence_aliases = {
@@ -502,10 +506,9 @@ def semantic_decisions(
         prompt = (
             "Independently verify and correct proposed decisions. " if review else ""
         ) + instruction
-        # Some local models return a well-formed decision but cite evidence
-        # retrieved for a different criterion. Give those models more than
-        # one chance to correct the citation before failing the benchmark.
-        for attempt in range(3):
+        # Corrective attempts are explicit and bounded by the caller.
+        attempts = retries + 1
+        for attempt in range(attempts):
             try:
                 response = request(
                     llm,
@@ -553,7 +556,7 @@ def semantic_decisions(
                     )
                 return corrected
             except ModelOutputError as exc:
-                if attempt == 2:
+                if attempt == attempts - 1:
                     raise
                 if "invalid JSON" in str(exc):
                     prompt += (
@@ -632,7 +635,11 @@ def guard_semantic_decision(
 
 
 def match_job(
-    llm: Runnable, job: ParsedJob, evidence: list[EvidenceItem]
+    llm: Runnable,
+    job: ParsedJob,
+    evidence: list[EvidenceItem],
+    *,
+    retries: int = 0,
 ) -> list[RequirementMatch]:
     known: dict[str, CriterionMatch] = {}
     tasks = []
@@ -675,6 +682,7 @@ def match_job(
                     llm,
                     batch,
                     {key: value for key, value in candidates.items() if key in ids},
+                    retries=retries,
                 )
             )
     combined = [

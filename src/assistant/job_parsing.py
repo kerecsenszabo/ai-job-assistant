@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 
 from langchain_core.runnables import Runnable
@@ -776,7 +775,10 @@ def parse_job(
     description: str,
     *,
     raw_response_callback=None,
+    retries: int = 0,
 ) -> ParsedJob:
+    if retries < 0:
+        raise ValueError("Model retries cannot be negative.")
     instruction = (
         "Extract assessable job requirements from the supplied source lines. "
         "Return a requirements object keyed by source ID. "
@@ -834,12 +836,7 @@ def parse_job(
             if line.strip()
         }
         feedback = ""
-        attempts = (
-            1
-            if raw_response_callback is not None
-            or os.environ.get("DISABLE_RETRIES") == "1"
-            else 3
-        )
+        attempts = 1 if raw_response_callback is not None else retries + 1
         for attempt in range(attempts):
             skipped: set[str] = set()
             missing: list[str] = []

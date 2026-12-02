@@ -26,7 +26,6 @@ from assistant.cv_tailoring_core import (
     SemanticDecisions,
     SentenceVerdict,
     StrictModel,
-    SummaryDraft,
     TailoringReport,
     UnquotedOptionError,
     canonical_text,
@@ -93,6 +92,7 @@ def _tailor_with_report(
     refresh_matching: bool = False,
     model_identity: str | None = None,
     model_name: str | None = None,
+    retries: int = 0,
 ) -> tuple[CV, TailoringReport]:
     from assistant.job_requirements import get_parsed_job
     from assistant.match_cache import get_cached_matches
@@ -107,6 +107,7 @@ def _tailor_with_report(
             cache_dir=job_cache,
             refresh=refresh_job_analysis,
             model_name=model_name,
+            retries=retries,
         )
     effective_rubric = rubric or ScoringRubric()
     with measure_stage("matching"):
@@ -120,6 +121,7 @@ def _tailor_with_report(
             model_identity=model_identity,
             rubric=effective_rubric,
             refresh=refresh_matching or refresh_job_analysis,
+            retries=retries,
         )
     report = TailoringReport(
         requirements=job.requirements,
@@ -179,7 +181,15 @@ def _tailor_with_report(
         }
     )
     with measure_stage("rewriting"):
-        result = rewrite(tailored, llm, report, selected, description, diagnostics)
+        result = rewrite(
+            tailored,
+            llm,
+            report,
+            selected,
+            description,
+            diagnostics,
+            retries=retries,
+        )
     return result, report
 
 
@@ -196,6 +206,7 @@ def tailor_with_report(
     refresh_matching: bool = False,
     model_identity: str | None = None,
     model_name: str | None = None,
+    retries: int = 0,
 ) -> tuple[CV, TailoringReport]:
     with measure_run() as performance:
         result, report = _tailor_with_report(
@@ -210,6 +221,7 @@ def tailor_with_report(
             refresh_matching=refresh_matching,
             model_identity=model_identity,
             model_name=model_name,
+            retries=retries,
         )
         report.performance = performance
         return result, report
@@ -220,6 +232,7 @@ def polish_with_report(
     llm: Runnable,
     *,
     profile: GenericMLProfile | None = None,
+    retries: int = 0,
 ) -> tuple[CV, TailoringReport]:
     """Build a two-page CV using the selected target profile.
 
@@ -260,5 +273,6 @@ def polish_with_report(
                 target_context=selected_profile.prompt_context,
                 rewrite_summary=True,
                 merge_similar=True,
+                retries=retries,
             )
         return result, report

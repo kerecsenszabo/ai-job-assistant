@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 
 from langchain_core.runnables import Runnable
@@ -23,7 +22,6 @@ from assistant.cv_tailoring_core import (
     Review,
     RewriteAudit,
     SentenceVerdict,
-    SummaryDraft,
     TailoringReport,
     request,
 )
@@ -184,6 +182,7 @@ def rewrite(
     target_context: str | None = None,
     rewrite_summary: bool | None = None,
     merge_similar: bool = False,
+    retries: int = 0,
 ) -> CV:
     """Rewrite selected evidence while preserving its source and voice.
 
@@ -211,7 +210,6 @@ def rewrite(
     candidates: list[DraftSentence] = []
     summaries: list[DraftSentence] = []
     summary_invalid = False
-    summary_mechanical_rejection = False
 
     def record_audit(
         target: str, sources: list[str], proposed: str, status: str, reason: str
@@ -327,6 +325,7 @@ def rewrite(
                     raw_draft, response
                 ),
                 stage="rewriting",
+                retries=retries,
             )
             final_draft.bullets.update(batch_draft.bullets)
             if i == 0:
@@ -471,7 +470,6 @@ def rewrite(
                         raw_draft[-1] if raw_draft else draft.model_dump_json()
                     )
                     summary_invalid |= target == "summary"
-                    summary_mechanical_rejection |= target == "summary"
                 elif target != "summary" and sentence.text == originals[target].text:
                     record_audit(
                         target,
@@ -525,6 +523,7 @@ def rewrite(
                     raw_review, response
                 ),
                 stage="rewrite_review",
+                retries=retries,
             )
             entries = [
                 (
@@ -623,207 +622,6 @@ def rewrite(
             if entry.target_id == "summary"
         )
     )
-    if (
-        rewrite_summary
-        and summary_mechanical_rejection
-        and summary_sources
-        and os.environ.get("DISABLE_RETRIES") != "1"
-    ):
-        retry_audits: list[RewriteAudit] = []
-        retry_raw: list[str] = []
-        retry_review_started = False
-        retry_schema = {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["summary_sentences"],
-            "properties": {
-                "summary_sentences": {
-                    **rewrite_schema([], sorted(summary_sources), True)["properties"][
-                        "summary_sentences"
-                    ],
-                    "minItems": 1,
-                    "maxItems": 6,
-                },
-            },
-        }
-        retry_schema["properties"]["summary_sentences"]["items"]["properties"][
-            "text"
-        ] = {
-            "type": "string",
-            "minLength": 1,
-            "pattern": r"^[^0-9]*\S[^0-9]*$",
-        }
-        try:
-            retry = request(
-                llm,
-                SummaryDraft,
-                "The previous proposed summary was not fully supported or was missing. "
-                "Propose supported summary sentences (with IDs summary/0 through summary/5), "
-                "citing only the supplied candidate evidence. Do not over-condense or truncate "
-                "the summary. The target context is not evidence. "
-                "Do not include digits, numerical claims, years of experience, "
-                "production use, ownership or uncited tools. "
-                "Preserve the original summary's voice, depth, and coverage. "
-                "If the original summary is already strong, make subtle supported "
-                "refineries or retain its wording; otherwise highlight the most "
-                "relevant supported strengths. Address the prior failure without "
-                "copying unsupported claims.",
-                {
-                    "job_description": description,
-                    "target_context": target_context,
-                    "original_summary": cv.summary,
-                    "summary_evidence": data["summary_evidence"],
-                    "previous_failures": [
-                        audit.reason
-                        for audit in audits
-                        if audit.target_id == "summary" and audit.status != "accepted"
-                    ],
-                },
-                json_schema=retry_schema,
-                transform_response=lambda response: capture_rewrite_response(
-                    retry_raw, response
-                ),
-                stage="rewriting",
-            )
-            if not retry.summary_sentences or len(retry.summary_sentences) > 6:
-                raise ModelOutputError(
-                    "Summary retry must contain between 1 and 6 sentences."
-                )
-            retry_sentences = []
-            for s_idx, value in enumerate(retry.summary_sentences):
-                sentence = DraftSentence.model_validate(
-                    {**value, "target_id": "summary"}
-                    if isinstance(value, dict)
-                    else value
-                )
-                if (
-                    sentence.id != f"summary/{s_idx}"
-                    or not set(sentence.source_ids) <= summary_sources
-                    or len(sentence.source_ids) != len(set(sentence.source_ids))
-                ):
-                    raise ModelOutputError(
-                        "Summary retry has invalid evidence citations."
-                    )
-                retry_sentences.append(sentence)
-
-            full_retry_text = " ".join(s.text for s in retry_sentences)
-            voice_rej = summary_voice_rejection(cv.summary, full_retry_text)
-            if voice_rej:
-                for sentence in retry_sentences:
-                    retry_audits.append(
-                        record_audit(
-                            "summary",
-                            sentence.source_ids,
-                            sentence.text,
-                            "rejected",
-                            voice_rej,
-                        )
-                    )
-            else:
-                mech_rejs = [
-                    mechanical_rejection(s, [originals[sid] for sid in s.source_ids])
-                    for s in retry_sentences
-                ]
-                if any(mech_rejs):
-                    for sentence, rej in zip(retry_sentences, mech_rejs):
-                        retry_audits.append(
-                            record_audit(
-                                "summary",
-                                sentence.source_ids,
-                                sentence.text,
-                                "rejected" if rej else "unclear",
-                                rej or "Another retry sentence was rejected.",
-                            )
-                        )
-                elif full_retry_text == cv.summary and all(
-                    s.source_ids == ["summary/0"] for s in retry_sentences
-                ):
-                    for sentence in retry_sentences:
-                        retry_audits.append(
-                            record_audit(
-                                "summary",
-                                sentence.source_ids,
-                                sentence.text,
-                                "accepted",
-                                "Unchanged source.",
-                            )
-                        )
-                else:
-                    retry_review_started = True
-                    review = request(
-                        llm,
-                        Review,
-                        "Independently check EVERY claim in this summary against ONLY "
-                        "its cited candidate evidence. Supported requires every claim "
-                        "to be explicitly entailed; reject altered or invented facts.",
-                        {
-                            "entries": [
-                                {
-                                    "sentence": sentence.model_dump(),
-                                    "sources": [
-                                        originals[sid].model_dump()
-                                        for sid in sentence.source_ids
-                                    ],
-                                }
-                                for sentence in retry_sentences
-                            ]
-                        },
-                        json_schema=rewrite_review_schema(
-                            [s.id for s in retry_sentences]
-                        ),
-                        transform_response=lambda response: capture_rewrite_response(
-                            raw_review, response
-                        ),
-                        stage="rewrite_review",
-                    )
-                    if set(review.verdicts) != {s.id for s in retry_sentences}:
-                        raise ModelOutputError(
-                            "Summary retry review must cover all proposed summary sentences."
-                        )
-                    for sentence in retry_sentences:
-                        value = review.verdicts[sentence.id]
-                        if not isinstance(value, dict):
-                            raise ModelOutputError(
-                                "Summary retry review has an invalid verdict."
-                            )
-                        verdict = SentenceVerdict.model_validate(
-                            {**value, "id": sentence.id}
-                        )
-                        status = {
-                            "supported": "accepted",
-                            "unsupported": "rejected",
-                            "unclear": "unclear",
-                        }[verdict.status]
-                        retry_audits.append(
-                            record_audit(
-                                "summary",
-                                sentence.source_ids,
-                                sentence.text,
-                                status,
-                                verdict.reason,
-                            )
-                        )
-        except (ModelOutputError, ValidationError) as exc:
-            if retry_review_started and raw_review:
-                report.invalid_review_response = raw_review[-1]
-            elif retry_raw:
-                report.invalid_rewrite_response = retry_raw[-1]
-            problems.append(f"Summary retry failed: {exc}")
-        if retry_audits and all(a.status == "accepted" for a in retry_audits):
-            summaries = retry_sentences
-            accepted_summary = True
-            for audit in audits:
-                if (
-                    audit not in retry_audits
-                    and audit.target_id == "summary"
-                    and audit.status == "accepted"
-                ):
-                    audit.status = "unclear"
-                    audit.reason = "Superseded by the accepted summary retry."
-                    audit.exported = cv.summary
-        elif retry_audits:
-            for audit in retry_audits:
-                audit.exported = cv.summary
     output_bullets = {
         entry.target_id: entry.exported
         for entry in audits

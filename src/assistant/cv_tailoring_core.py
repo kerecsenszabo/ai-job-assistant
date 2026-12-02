@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import Callable, Literal, TypeVar
 
@@ -37,13 +36,13 @@ class PermissiveModel(BaseModel):
 class ModelOutputError(ValueError):
     """A malformed or internally inconsistent model response."""
 
-
-class EmptyModelResponseError(ModelOutputError):
-    """The provider returned no text; retrying the same request is wasteful."""
-
     def __init__(self, message: str, response: str | None = None):
         super().__init__(message)
         self.response = response
+
+
+class EmptyModelResponseError(ModelOutputError):
+    """The provider returned no text; retrying the same request is wasteful."""
 
 
 class UnquotedOptionError(ModelOutputError):
@@ -140,10 +139,6 @@ class Draft(StrictModel):
     summary_sentences: list[object] = Field(default_factory=list)
 
 
-class SummaryDraft(StrictModel):
-    summary_sentences: list[object]
-
-
 class SentenceVerdict(StrictModel):
     id: str
     status: Literal["supported", "unsupported", "unclear"]
@@ -206,7 +201,10 @@ def request(
     transform_response: Callable[[str], str] | None = None,
     raw_response_callback: Callable[[str], None] | None = None,
     stage: str = "analysis",
+    retries: int = 0,
 ) -> ResponseModel:
+    if retries < 0:
+        raise ValueError("Model retries cannot be negative.")
     output_schema = (
         json_schema if json_schema is not None else schema.model_json_schema()
     )
@@ -242,12 +240,8 @@ def request(
         )
         return message
 
-    max_retries = (
-        1
-        if raw_response_callback is not None or os.environ.get("DISABLE_RETRIES") == "1"
-        else 2
-    )
-    for i in range(max_retries):
+    attempts = 1 if raw_response_callback is not None else retries + 1
+    for i in range(attempts):
         try:
             with measure_model_call(stage, attempt=i + 1):
                 response = (
@@ -277,7 +271,7 @@ def request(
         except (ValidationError, json.JSONDecodeError, ModelOutputError) as exc:
             if isinstance(exc, EmptyModelResponseError):
                 raise
-            if i == max_retries - 1:
+            if i == attempts - 1:
                 message = (
                     f"The language model returned invalid {schema.__name__} JSON: "
                 )

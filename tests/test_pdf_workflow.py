@@ -238,6 +238,8 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
     monkeypatch,
     capsys,
 ):
+    from assistant import generic_cv
+
     output = tmp_path / "generated.pdf"
     monkeypatch.setattr(
         cv_generator, "local_llm", lambda model, **kwargs: responder(source)
@@ -252,6 +254,11 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
         "write_pdf",
         Mock(side_effect=FileNotFoundError("Compiler unavailable")),
     )
+    def export(cv, report, path, settings, **kwargs):
+        cv_generator.write_pdf("", path)
+        return cv, settings, 1
+
+    monkeypatch.setattr(generic_cv, "fit_generic_cv_to_pages", export)
     with pytest.raises(SystemExit) as exc:
         cli.main(["generate", "--cv", str(pdf), "--output", str(output)])
     assert exc.value.code == 1
@@ -287,7 +294,7 @@ def test_benchmark_pdf_import_is_shared_and_saved(pdf, source, tmp_path, monkeyp
     monkeypatch.setattr(
         model_benchmark,
         "load_cv",
-        lambda path, model: imports.append((path, model)) or source,
+        lambda path, model, **kwargs: imports.append((path, model)) or source,
     )
     monkeypatch.setattr(model_benchmark, "unload_model", lambda model: None)
     monkeypatch.setattr(model_benchmark, "print_report", lambda *args: None)
@@ -315,6 +322,7 @@ def test_benchmark_pdf_import_is_shared_and_saved(pdf, source, tmp_path, monkeyp
             database=tmp_path / "benchmark.sqlite",
             job_cache=tmp_path / "jobs",
             refresh_job_analysis=False,
+            retries=0,
         )
     )
     assert imports == [(pdf, "first")]

@@ -57,14 +57,16 @@ def get_parsed_job(
     cache_dir: Path | None,
     refresh: bool = False,
     model_name: str | None = None,
+    retries: int = 0,
 ) -> tuple[ParsedJob, str, bool]:
     """Reuse a job-only parse, or explicitly refresh it with the supplied model."""
     from assistant.cv_tailoring import ParsedJob, parse_job
 
     description = description.strip()
     fingerprint = hashlib.sha256(description.encode("utf-8")).hexdigest()
+    parse_options = {"retries": retries} if retries else {}
     if cache_dir is None:
-        return parse_job(llm, description), fingerprint, False
+        return parse_job(llm, description, **parse_options), fingerprint, False
 
     schema_hash = hashlib.sha256(
         json.dumps(
@@ -100,7 +102,7 @@ def get_parsed_job(
                 ) from exc
             return parsed, fingerprint, True
 
-    parsed = parse_job(llm, description)
+    parsed = parse_job(llm, description, **parse_options)
     record = _CacheRecord(
         cache_version=CACHE_VERSION,
         schema_hash=schema_hash,

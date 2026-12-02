@@ -44,6 +44,7 @@ def get_cached_matches(
     model_identity: str | None,
     rubric: ScoringRubric,
     refresh: bool = False,
+    retries: int = 0,
 ) -> tuple[list[RequirementMatch], str, bool]:
     """Return complete matches, their fingerprint, and whether disk was reused.
 
@@ -132,7 +133,10 @@ def get_cached_matches(
                 ) from exc
             return validated, fingerprint, True
 
-    proposed = match_job(llm, job, evidence) if job.requirements else []
+    match_options = {"retries": retries} if retries else {}
+    proposed = (
+        match_job(llm, job, evidence, **match_options) if job.requirements else []
+    )
     validated = checked_matches(
         Matches.model_validate({"matches": proposed}, strict=True),
         job.requirements,

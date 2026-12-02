@@ -275,7 +275,7 @@ def test_cli_passes_selected_profile_to_selection_and_packing(
     output = tmp_path / "cv.pdf"
     calls = []
 
-    def polish(cv, llm, *, profile):
+    def polish(cv, llm, *, profile, **kwargs):
         calls.append(("polish", profile))
         return cv, TailoringReport(
             profile_id=profile.id,
@@ -519,6 +519,7 @@ def test_cli_default_cache_directory(tmp_path, monkeypatch):
             "matching_cache": Path("output/cv-matches"),
             "refresh_matching": False,
             "model_identity": "fake-v1",
+            "retries": 0,
         }
     ]
 
@@ -572,6 +573,7 @@ def test_tailor_cv_passes_optional_cache_settings(tmp_path, monkeypatch, opt_in)
                 "refresh_matching": False,
                 "model_identity": None,
                 "model_name": "granite4.2:3b",
+                "retries": 0,
             },
         )
     ]

@@ -26,5 +26,6 @@ def ask(
 ) -> str:
     context_chunks = search(question, top_k=top_k)
     context = "\n\n---\n\n".join(context_chunks)
-    chain = RAG_PROMPT | local_llm(model, cloud=cloud) | StrOutputParser()
+    llm = local_llm(model, cloud=True) if cloud else local_llm(model)
+    chain = RAG_PROMPT | llm | StrOutputParser()
     return chain.invoke({"context": context, "question": question})

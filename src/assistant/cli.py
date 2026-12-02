@@ -11,7 +11,11 @@ load_dotenv()
 COMMANDS = {
     "generate": ("assistant.cv_generator", "Generate or tailor a CV PDF"),
     "chat": ("assistant.chat", "Chat with a CV and job descriptions"),
-    "benchmark": ("assistant.model_benchmark", "Compare local models on CV tailoring"),
+    "models": ("assistant.model_config", "Choose local or cloud models"),
+    "benchmark": (
+        "assistant.model_benchmark",
+        "Compare local or cloud models on CV tailoring",
+    ),
     "diagnose-cloud": ("assistant.cloud_diagnostics", "Inspect one Ollama Cloud response"),
 }
 

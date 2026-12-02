@@ -9,7 +9,7 @@ import time
 
 import httpx
 
-from assistant.cv_generator import DEFAULT_CLOUD_MODEL
+from assistant.model_config import default_model
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> None:
         description="Send one tiny prompt and display Ollama Cloud's raw response.",
     )
     parser.add_argument(
-        "--model", default=DEFAULT_CLOUD_MODEL, help="Ollama Cloud model"
+        "--model", default=default_model("cloud"), help="Ollama Cloud model"
     )
     parser.add_argument(
         "--job",

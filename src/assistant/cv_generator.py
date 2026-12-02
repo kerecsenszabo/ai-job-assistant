@@ -20,11 +20,18 @@ from langchain_core.runnables import Runnable
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ConfigDict, Field
 
+from assistant.model_config import (
+    CLOUD_DEFAULT_MODEL,
+    LOCAL_DEFAULT_MODEL,
+    add_model_arguments,
+    resolve_model_selection,
+)
+
 if TYPE_CHECKING:
     from assistant.cv_tailoring import TailoringReport
 
-MODEL = "granite4.2:3b"
-DEFAULT_CLOUD_MODEL = "deepseek-v4.1-flash:cloud"
+MODEL = LOCAL_DEFAULT_MODEL
+DEFAULT_CLOUD_MODEL = CLOUD_DEFAULT_MODEL
 
 
 def configured_cv_path() -> Path | None:
@@ -234,7 +241,13 @@ class CV(BaseModel):
 CLIENT_PREFIX = re.compile(r"^([^:()]+?)(?: \([^)]*\))?: ")
 
 
-def load_cv(path: Path, *, llm: Runnable | None = None, model: str = MODEL) -> CV:
+def load_cv(
+    path: Path,
+    *,
+    llm: Runnable | None = None,
+    model: str = MODEL,
+    retries: int = 0,
+) -> CV:
     """Load a structured CV or extract verbatim facts from a PDF."""
     if path.suffix.lower() == ".pdf":
         from assistant.cv_parser import extract_text
@@ -278,6 +291,7 @@ def load_cv(path: Path, *, llm: Runnable | None = None, model: str = MODEL) -> C
             {"cv_text": text},
             json_schema=schema,
             stage="import",
+            retries=retries,
         )
         missing = CV.model_fields.keys() - cv.model_fields_set
         if missing:
@@ -354,6 +368,7 @@ def tailor_cv(
     matching_cache: Path | None = None,
     refresh_matching: bool = False,
     model_identity: str | None = None,
+    retries: int = 0,
 ) -> CV:
     """Tailor from source evidence; expose the full audit through diagnostics."""
     from assistant.cv_tailoring import tailor_with_report
@@ -374,6 +389,7 @@ def tailor_cv(
         refresh_matching=refresh_matching,
         model_identity=model_identity,
         model_name=model,
+        retries=retries,
     )
     if diagnostics is None:
         for warning in report.warnings:
@@ -549,13 +565,7 @@ def main(argv: list[str] | None = None) -> None:
         ),
     )
     parser.add_argument("--output", type=Path, required=True, help="Output PDF path")
-    parser.add_argument(
-        "--model",
-        help=f"Ollama model name (default: {MODEL} locally, {DEFAULT_CLOUD_MODEL} with --cloud)",
-    )
-    parser.add_argument(
-        "--cloud", action="store_true", help="Call the model through Ollama Cloud"
-    )
+    add_model_arguments(parser)
     parser.add_argument(
         "--paper-size",
         choices=("a4", "letter"),
@@ -609,16 +619,18 @@ def main(argv: list[str] | None = None) -> None:
         help="Disable completed matching cache for this run",
     )
     parser.add_argument(
-        "--no-retries",
-        action="store_true",
-        help="Make one attempt per model call; saves cloud usage but may fail on malformed output",
+        "--retries",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Additional corrective model attempts per stage (default: 0)",
     )
     args = parser.parse_args(argv)
     if args.cv is None:
         parser.error("--cv is required unless JOB_ASSISTANT_CV_PATH is set")
-    args.model = args.model or (DEFAULT_CLOUD_MODEL if args.cloud else MODEL)
-    if args.no_retries:
-        os.environ["DISABLE_RETRIES"] = "1"
+    resolve_model_selection(args, parser)
+    if args.retries < 0:
+        parser.error("--retries must be 0 or greater")
     if args.refresh_job_analysis and args.job is None:
         parser.error("--refresh-job-analysis requires --job")
     if args.refresh_matching and args.job is None:
@@ -652,7 +664,7 @@ def main(argv: list[str] | None = None) -> None:
 
     llm = local_llm(args.model, cloud=args.cloud)
     with measure_run() as import_performance, measure_stage("import"):
-        cv = load_cv(args.cv, llm=llm)
+        cv = load_cv(args.cv, llm=llm, retries=args.retries)
     if args.cv.suffix.lower() == ".pdf":
         source_path = args.output.with_suffix(".source.json")
         source_path.parent.mkdir(parents=True, exist_ok=True)
@@ -685,9 +697,12 @@ def main(argv: list[str] | None = None) -> None:
             matching_cache=matching_cache,
             refresh_matching=args.refresh_matching,
             model_identity=identity,
+            retries=args.retries,
         )
     else:
-        cv, report = polish_with_report(cv, llm, profile=selected_profile)
+        cv, report = polish_with_report(
+            cv, llm, profile=selected_profile, retries=args.retries
+        )
     report.performance.total_model_calls += import_performance.total_model_calls
     report.performance.stage_seconds.update(import_performance.stage_seconds)
     report.performance.stage_model_calls.update(import_performance.stage_model_calls)

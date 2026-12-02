@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sqlite3
 import subprocess
 import time
@@ -15,7 +14,6 @@ from pathlib import Path
 from assistant.cv_generator import (
     CONTEXT_TOKENS,
     CV,
-    DEFAULT_CLOUD_MODEL,
     TailorDiagnostics,
     configured_cv_path,
     load_cv,
@@ -23,22 +21,20 @@ from assistant.cv_generator import (
     tailor_cv,
 )
 from assistant.cv_parser import read_document
+from assistant.model_config import (
+    CLOUD_MODELS,
+    LOCAL_MODELS,
+    add_provider_arguments,
+    resolve_model_selection,
+    selected_provider,
+)
 from assistant.performance import benchmark_call_context
 
 DEFAULT_DATABASE = Path("output/benchmarks.sqlite")
 DEFAULT_JOB_CACHE = Path("output/job-requirements")
 MAX_OUTPUT_TOKENS = 4096
-MODEL_SUITE = (
-    ("qwen3.5:2b", "TBD", "challenger"),
-    ("qwen3.5:4b", "TBD", "challenger"),
-    ("granite4.1:3b", "TBD", "baseline"),
-    ("granite4.2:3b", "TBD", "baseline"),
-)
-CLOUD_MODEL_SUITE = (
-    DEFAULT_CLOUD_MODEL,
-    "gemma4:31b-cloud",
-    "gpt-oss:120b-cloud",
-)
+MODEL_SUITE = tuple((option.name, "TBD", option.tier) for option in LOCAL_MODELS)
+CLOUD_MODEL_SUITE = tuple(option.name for option in CLOUD_MODELS)
 
 
 @dataclass(frozen=True)
@@ -222,6 +218,7 @@ def benchmark_one(
     job_cache: Path | None = None,
     refresh_job_analysis: bool = False,
     cloud: bool = False,
+    retries: int = 0,
 ) -> BenchmarkResult:
     """Run one model against one job and collect workload-specific metrics."""
     job_description = read_document(job_path)
@@ -243,6 +240,7 @@ def benchmark_one(
                 diagnostics=diagnostics,
                 job_cache=job_cache,
                 refresh_job_analysis=refresh_job_analysis,
+                retries=retries,
             )
     except Exception as exc:
         return BenchmarkResult(
@@ -269,8 +267,9 @@ def benchmark_one(
 
 def run_benchmark(args: argparse.Namespace) -> None:
     """Execute and persist a benchmark matrix."""
-    if getattr(args, "no_retries", False):
-        os.environ["DISABLE_RETRIES"] = "1"
+    retries = getattr(args, "retries", 0)
+    if retries < 0:
+        raise ValueError("--retries must be 0 or greater.")
     missing_jobs = [job for job in args.jobs if not job.is_file()]
     if missing_jobs:
         names = ", ".join(str(job) for job in missing_jobs)
@@ -335,9 +334,13 @@ def run_benchmark(args: argparse.Namespace) -> None:
             repetition=0,
             cloud=True,
         ):
-            cv = load_cv(args.cv, llm=local_llm(models[0], cloud=True))
+            cv = load_cv(
+                args.cv,
+                llm=local_llm(models[0], cloud=True),
+                retries=retries,
+            )
     else:
-        cv = load_cv(args.cv, model=models[0])
+        cv = load_cv(args.cv, model=models[0], retries=retries)
     if args.cv.suffix.lower() == ".pdf":
         source_path = args.database.parent / f"{run_id}.source.json"
         source_path.write_text(cv.model_dump_json(indent=2), encoding="utf-8")
@@ -354,15 +357,20 @@ def run_benchmark(args: argparse.Namespace) -> None:
             for repetition in range(1, args.repeat + 1):
                 position += 1
                 print(f"[{position}/{total}] {model} / {job.name} / run {repetition}")
+                benchmark_options = {
+                    "job_cache": args.job_cache,
+                    "refresh_job_analysis": job in pending_refresh,
+                    "retries": retries,
+                }
+                if cloud:
+                    benchmark_options["cloud"] = True
                 result = benchmark_one(
                     run_id,
                     model,
                     job,
                     repetition,
                     cv,
-                    job_cache=args.job_cache,
-                    refresh_job_analysis=job in pending_refresh,
-                    cloud=cloud,
+                    **benchmark_options,
                 )
                 save_result(connection, result)
                 if result.status == "ok":
@@ -524,8 +532,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     models_parser = subparsers.add_parser("models", help="show the curated model suite")
-    models_parser.add_argument("--cloud", action="store_true")
-    models_parser.set_defaults(handler=lambda args: list_models(cloud=args.cloud))
+    add_provider_arguments(models_parser)
+    models_parser.set_defaults(
+        handler=lambda args: list_models(
+            cloud=selected_provider(args.provider, cloud=args.cloud) == "cloud"
+        )
+    )
 
     run_parser = subparsers.add_parser("run", help="run and persist benchmarks")
     run_parser.add_argument(
@@ -538,13 +550,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--jobs", type=Path, nargs="+", required=True, help="Job TXT/PDF files"
     )
     run_parser.add_argument("--models", nargs="+")
+    add_provider_arguments(run_parser, cloud_help="run models through Ollama Cloud")
     run_parser.add_argument(
-        "--cloud", action="store_true", help="run models through Ollama Cloud"
-    )
-    run_parser.add_argument(
-        "--no-retries",
-        action="store_true",
-        help="make one attempt per model call, including job parsing",
+        "--retries",
+        type=int,
+        default=0,
+        metavar="N",
+        help="additional corrective model attempts per stage (default: 0)",
     )
     run_parser.add_argument("--repeat", type=int, default=1)
     run_parser.add_argument("--pull", action="store_true")
@@ -571,6 +583,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.command == "run" and args.cv is None:
         parser.error("--cv is required unless JOB_ASSISTANT_CV_PATH is set")
+    if args.command == "run":
+        resolve_model_selection(args, parser)
     return args
 
 

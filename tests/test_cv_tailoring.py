@@ -493,6 +493,36 @@ def test_request_exposes_output_schema_in_prompt():
     assert kwargs["format"] == ParsedJob.model_json_schema()
 
 
+def test_request_does_not_retry_unless_explicitly_enabled():
+    llm, calls = fake_llm(["not JSON", {"requirements": []}])
+    with pytest.raises(ModelOutputError, match="invalid ParsedJob JSON"):
+        request(llm, ParsedJob, "Parse the job.", {})
+    assert len(calls) == 1
+
+    llm, calls = fake_llm(["not JSON", {"requirements": []}])
+    parsed = request(llm, ParsedJob, "Parse the job.", {}, retries=1)
+    assert parsed.requirements == []
+    assert len(calls) == 2
+
+
+def test_job_parser_retries_are_opt_in():
+    incomplete = keyed_requirement()
+    complete = keyed_requirement()
+    complete["requirements"]["source/1"] = {
+        "importance": "required",
+        "criteria": [{"text": "SQL", "kind": "technology", "options": ["SQL"]}],
+    }
+    description = "Requirements\nPython\nSQL"
+    llm, calls = fake_llm([incomplete, complete])
+    with pytest.raises(ModelOutputError):
+        parse_job(llm, description)
+    assert len(calls) == 1
+
+    llm, calls = fake_llm([incomplete, complete])
+    assert len(parse_job(llm, description, retries=1).requirements) == 2
+    assert len(calls) == 2
+
+
 def test_parse_job_exposes_custom_constraints_in_prompt():
     llm, calls = fake_llm([{"requirements": []}])
     parse_job(llm, "Python")
@@ -680,7 +710,7 @@ def test_parser_retries_missing_labeled_responsibility():
         }
     }
     llm, calls = fake_llm([response, complete])
-    assert len(parse_job(llm, description).requirements) == 2
+    assert len(parse_job(llm, description, retries=1).requirements) == 2
     assert len(calls) == 2
 
 
@@ -778,7 +808,7 @@ def test_parser_recovers_unquoted_options_from_source_after_retries(option):
         ]
         * 3
     )
-    parsed = parse_job(llm, "Build Python services.")
+    parsed = parse_job(llm, "Build Python services.", retries=2)
     assert len(calls) == 3
     assert parsed.requirements[0].criteria[0].kind == "general"
     assert parsed.requirements[0].criteria[0].text == "Build Python services."
@@ -809,7 +839,7 @@ def test_parser_uses_responsibility_instead_of_role_as_technology(option):
         ]
         * 3
     )
-    parsed = parse_job(llm, source)
+    parsed = parse_job(llm, source, retries=2)
     criteria = parsed.requirements[0].criteria
     assert len(calls) == (3 if option == "engineers" else 1)
     assert len(criteria) == 1
@@ -844,7 +874,7 @@ def test_parser_preserves_named_tool_while_discarding_role_option():
         ]
         * 3
     )
-    parsed = parse_job(llm, source)
+    parsed = parse_job(llm, source, retries=2)
     criteria = parsed.requirements[0].criteria
     assert [(item.kind, item.options) for item in criteria] == [
         ("technology", ["Python"]),
@@ -869,7 +899,7 @@ def test_parser_recovers_unquoted_role_without_job_title_from_source():
         ]
         * 3
     )
-    parsed = parse_job(llm, "Build Python services.")
+    parsed = parse_job(llm, "Build Python services.", retries=2)
     assert len(calls) == 3
     assert parsed.requirements[0].criteria[0].text == "Build Python services."
     assert parsed.warnings
@@ -890,7 +920,7 @@ def test_parser_preserves_valid_criteria_when_another_option_is_unquoted():
         }
     }
     llm, _ = fake_llm([response] * 3)
-    parsed = parse_job(llm, source)
+    parsed = parse_job(llm, source, retries=2)
     assert [(item.kind, item.options) for item in parsed.requirements[0].criteria] == [
         ("technology", ["Python"]),
         ("general", []),
@@ -938,7 +968,7 @@ def test_parser_recovers_once_when_model_repeats_other_source_options():
         }
     }
     llm, calls = fake_llm([response] * 3)
-    parsed = parse_job(llm, delivery + "\n" + mentoring)
+    parsed = parse_job(llm, delivery + "\n" + mentoring, retries=2)
     assert len(calls) == 3
     assert [item.quote for item in parsed.requirements] == [delivery, mentoring]
     assert len(parsed.requirements[0].criteria) == 1
@@ -968,7 +998,7 @@ def test_parser_does_not_repeat_existing_general_quote_during_recovery():
         }
     }
     llm, _ = fake_llm([response] * 3)
-    parsed = parse_job(llm, "Build Python services.")
+    parsed = parse_job(llm, "Build Python services.", retries=2)
     assert len(parsed.requirements[0].criteria) == 1
     assert parsed.requirements[0].criteria[0].text == "Build Python services."
     assert len(parsed.warnings) == 1
@@ -990,7 +1020,7 @@ def test_parser_recovers_invalid_option_without_claiming_explicit_match(kind, op
         }
     }
     llm, calls = fake_llm([response] * 3)
-    parsed = parse_job(llm, source)
+    parsed = parse_job(llm, source, retries=2)
     assert len(calls) == 3
     assert parsed.requirements[0].criteria[0].kind == "general"
     assert parsed.requirements[0].criteria[0].options == []
@@ -1055,13 +1085,13 @@ def test_parser_still_rejects_function_words_as_only_criterion():
     }
     llm, calls = fake_llm([response] * 3)
     with pytest.raises(ModelOutputError, match="no assessable criteria"):
-        parse_job(llm, "Build Python services using Docker.")
+        parse_job(llm, "Build Python services using Docker.", retries=2)
     assert len(calls) == 3
 
 
 def test_parse_job_retries_invalid_options_with_validation_feedback():
     llm, calls = fake_llm([keyed_requirement(["Rust"]), keyed_requirement()])
-    parsed = parse_job(llm, "Python")
+    parsed = parse_job(llm, "Python", retries=1)
     assert parsed.requirements[0].criteria[0].options == ["Python"]
     assert len(calls) == 2
     assert "'Rust'" in calls[1][0].to_messages()[0].content
@@ -1077,7 +1107,7 @@ def test_parse_job_retries_invalid_options_with_validation_feedback():
 def test_parse_job_exhausted_retries_fail_explicitly(response):
     llm, calls = fake_llm([response] * 3)
     with pytest.raises(ModelOutputError):
-        parse_job(llm, "Python")
+        parse_job(llm, "Python", retries=2)
     assert len(calls) == 3
 
 

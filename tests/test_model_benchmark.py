@@ -175,6 +175,7 @@ def test_benchmark_one_collects_output_audit_and_uses_job_cache(
         diagnostics,
         job_cache,
         refresh_job_analysis,
+        retries,
     ):
         calls.append(
             (
@@ -254,6 +255,7 @@ def test_failed_benchmark_preserves_error_and_available_audit(
         diagnostics,
         job_cache,
         refresh_job_analysis,
+        retries,
     ):
         diagnostics.report = report if with_report else None
         raise RuntimeError("generation failed")
@@ -298,7 +300,7 @@ def test_benchmark_matrix_persists_successes_and_failures(
         lambda: {"first": ("digest-1", "1 GB"), "second": ("digest-2", "2 GB")},
     )
     monkeypatch.setattr(benchmark, "command_output", lambda *args: "test-version")
-    monkeypatch.setattr(benchmark, "load_cv", lambda path, model: cv)
+    monkeypatch.setattr(benchmark, "load_cv", lambda path, model, **kwargs: cv)
     unloaded = []
     monkeypatch.setattr(benchmark, "unload_model", unloaded.append)
     cases = []
@@ -312,6 +314,7 @@ def test_benchmark_matrix_persists_successes_and_failures(
         *,
         job_cache,
         refresh_job_analysis,
+        retries,
     ):
         cases.append(
             (model, job.name, repetition, source, job_cache, refresh_job_analysis)
@@ -388,7 +391,7 @@ def test_refreshes_each_job_until_success_then_reuses_analysis(
         lambda: {"first": ("digest-1", "1 GB"), "second": ("digest-2", "2 GB")},
     )
     monkeypatch.setattr(benchmark, "command_output", lambda *args: "test-version")
-    monkeypatch.setattr(benchmark, "load_cv", lambda path, model: cv)
+    monkeypatch.setattr(benchmark, "load_cv", lambda path, model, **kwargs: cv)
     monkeypatch.setattr(benchmark, "unload_model", lambda model: None)
     calls = []
 
@@ -401,6 +404,7 @@ def test_refreshes_each_job_until_success_then_reuses_analysis(
         *,
         job_cache,
         refresh_job_analysis,
+        retries,
     ):
         calls.append((model, job.name, repetition, refresh_job_analysis))
         if job == jobs[0] and repetition == 1 and model == "first":
