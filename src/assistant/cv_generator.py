@@ -244,6 +244,35 @@ class CV(BaseModel):
 CLIENT_PREFIX = re.compile(r"^([^:()]+?)(?: \([^)]*\))?: ")
 
 
+def _normalize_source_cv(data: object) -> object:
+    """Adapt website-shaped CV JSON to the portable schema without losing facts."""
+    if not isinstance(data, dict):
+        return data
+    normalized = dict(data)
+    normalized.pop("title", None)
+    normalized.pop("website", None)
+    if isinstance(normalized.get("summary"), list) and all(
+        isinstance(item, str) for item in normalized["summary"]
+    ):
+        normalized["summary"] = " ".join(
+            item.strip() for item in normalized["summary"] if item.strip()
+        )
+    experiences = normalized.get("experience")
+    if isinstance(experiences, list):
+        adapted = []
+        for experience in experiences:
+            if not isinstance(experience, dict):
+                adapted.append(experience)
+                continue
+            item = dict(experience)
+            highlights = item.pop("highlights", None)
+            if "bullets" not in item and isinstance(highlights, list):
+                item["bullets"] = highlights
+            adapted.append(item)
+        normalized["experience"] = adapted
+    return normalized
+
+
 def load_cv(
     path: Path,
     *,
@@ -327,13 +356,7 @@ def load_cv(
     if path.suffix.lower() != ".json":
         raise ValueError(f"Expected a PDF or JSON CV: {path}")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("summary"), list) and all(
-            isinstance(item, str) for item in data["summary"]
-        ):
-            data["summary"] = " ".join(
-                item.strip() for item in data["summary"] if item.strip()
-            )
+        data = _normalize_source_cv(json.loads(path.read_text(encoding="utf-8")))
         return CV.model_validate(data)
     except FileNotFoundError as exc:
         raise FileNotFoundError(f"CV JSON not found: {path}") from exc
