@@ -43,10 +43,10 @@ A job description or profile changes emphasis, never candidate facts.
    recorded in the report.
 
 Without `--job`, the generator ranks the CV's own evidence against the selected
-profile. It preserves at least one bullet per role, rewrites supported content,
-and trims optional material to fit two A4 pages. Both modes preserve contact
-details, employers, roles, dates, education, languages, publications, and
-certifications from the source.
+profile. It preserves at least one bullet per role, rewrites supported bullets,
+and trims optional material to fit two A4 pages. It keeps the profile summary
+fixed to the source CV. Both modes preserve contact details, employers, roles,
+dates, education, languages, publications, and certifications from the source.
 
 Targeted runs warn when required or eligibility requirements have no supported
 CV evidence. These critical gaps are also listed in `critical_gap_ids` in the

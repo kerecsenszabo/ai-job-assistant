@@ -257,8 +257,9 @@ def polish_with_report(
     """Build a two-page CV using the selected target profile.
 
     Profile positioning selects a bounded evidence pool, then rewrites every
-    exported bullet and the summary through the same audit path as job tailoring.
-    The caller performs PDF page measurement after this function returns.
+    exported bullet through the same audit path as job tailoring. The summary is
+    fixed source content from the input CV. The caller performs PDF page measurement
+    after this function returns.
     """
     from assistant.generic_cv import (
         GENERIC_ML_PROFILE,
@@ -291,7 +292,7 @@ def polish_with_report(
                 None,
                 None,
                 target_context=selected_profile.prompt_context,
-                rewrite_summary=True,
+                rewrite_summary=False,
                 merge_similar=True,
                 retries=retries,
             )

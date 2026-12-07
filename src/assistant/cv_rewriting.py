@@ -267,8 +267,8 @@ def rewrite(
     """Rewrite selected evidence while preserving its source and voice.
 
     ``description`` is a job description for targeted runs. Generic profiles use
-    ``target_context`` instead, which enables the same audited summary path
-    without treating the profile as candidate evidence.
+    ``target_context`` for positioning while keeping the source summary fixed.
+    Callers can explicitly opt into summary rewriting.
     """
     if rewrite_summary is None:
         rewrite_summary = description is not None

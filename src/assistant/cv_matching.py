@@ -676,17 +676,40 @@ def match_job(
     if tasks:
         # Bound the compact semantic workload, rather than repeatedly assessing
         # already-resolved tools/languages against the complete CV.
-        for offset in range(0, len(tasks), 12):
-            batch = tasks[offset : offset + 12]
+        def assess_batch(batch: list[dict]) -> list[CriterionMatch]:
             ids = {item["id"] for item in batch}
-            known.update(
-                (decision.criterion_id, decision)
-                for decision in semantic_decisions(
+            selected = {
+                key: value for key, value in candidates.items() if key in ids
+            }
+            try:
+                return semantic_decisions(
                     llm,
                     batch,
-                    {key: value for key, value in candidates.items() if key in ids},
+                    selected,
                     retries=retries,
                 )
+            except ModelOutputError as exc:
+                message = str(exc)
+                recoverable = (
+                    "invalid SemanticDecisions JSON" in message
+                    or "must cover every criterion once" in message
+                )
+                if not recoverable or len(batch) == 1:
+                    raise
+                # Some cloud providers truncate a batch that is otherwise within
+                # the requested output budget. Split it only after failure so
+                # successful runs retain their original cost.
+                midpoint = len(batch) // 2
+                return [
+                    *assess_batch(batch[:midpoint]),
+                    *assess_batch(batch[midpoint:]),
+                ]
+
+        for offset in range(0, len(tasks), 12):
+            batch = tasks[offset : offset + 12]
+            known.update(
+                (decision.criterion_id, decision)
+                for decision in assess_batch(batch)
             )
     combined = [
         RequirementMatch(
