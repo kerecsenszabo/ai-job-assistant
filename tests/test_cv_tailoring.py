@@ -237,7 +237,11 @@ def test_evidence_paths_cover_all_sections_and_preserve_source(cv):
 
 def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     original = cv.model_dump_json()
-    llm, calls = fake_llm(pipeline_responses())
+    proposal = draft()
+    proposal["summary_sentences"] = []
+    verdict = review()
+    del verdict["verdicts"]["summary/0"]
+    llm, calls = fake_llm(pipeline_responses(proposal, verdict))
     diagnostics = TailorDiagnostics()
     result, report = tailor_with_report(
         cv, "Python required; Kubernetes preferred.", llm, diagnostics
@@ -249,7 +253,8 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
         "Developed Python ETL pipelines.",
     ]
     assert result.experience[1].bullets == cv.experience[1].bullets
-    assert result.summary == "I build Python ETL pipelines."
+    assert result.summary == cv.summary
+    assert not diagnostics.summary_fallback
     assert report.match_percent == 75
     assert report.must_have_percent == 100
     contextual_skills = [
@@ -317,7 +322,7 @@ def test_unsafe_or_uncertain_bullets_retain_original(cv, bullet, status):
     assert report.match_percent == 75
 
 
-def test_whole_summary_falls_back_when_one_sentence_is_unsupported(cv):
+def test_targeted_pipeline_ignores_proposed_summary_sentences(cv):
     proposal = draft()
     proposal["summary_sentences"].append(
         {
@@ -335,7 +340,7 @@ def test_whole_summary_falls_back_when_one_sentence_is_unsupported(cv):
     diagnostics = TailorDiagnostics()
     result, report = tailor_with_report(cv, "Python and Kubernetes", llm, diagnostics)
     assert result.summary == cv.summary
-    assert diagnostics.summary_fallback
+    assert not diagnostics.summary_fallback
     summary_audits = [item for item in report.rewrites if item.target_id == "summary"]
     assert all(item.exported == cv.summary for item in summary_audits)
     assert not any(item.status == "accepted" for item in summary_audits)
