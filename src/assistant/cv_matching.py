@@ -111,6 +111,28 @@ LIMITED_PROFICIENCY = re.compile(
 )
 
 
+def _mentions_criterion_option(text: str, option: str) -> bool:
+    """Match exact named options plus tightly scoped capability equivalents."""
+    if mentions(text, option):
+        return True
+    term = normalized(option)
+    clause = normalized(text)
+    if term == "analytics":
+        return bool(re.search(r"\banalytics?\b|\banalytical\b", clause))
+    if term == "data automation":
+        # Scheduling, orchestration or automated data pipelines are concrete
+        # evidence of data automation even when the phrase itself is absent.
+        return bool(
+            re.search(r"\bdata\b", clause)
+            and re.search(
+                r"\b(?:automat(?:e|es|ed|ing|ion)|schedul(?:e|ed|ing)|"
+                r"orchestrat(?:e|ed|es|ing|ion))\b",
+                clause,
+            )
+        )
+    return False
+
+
 def language_proficiency_supported(clause: str, language: str) -> bool:
     text = normalized(clause)
     if LIMITED_PROFICIENCY.search(text):
@@ -143,9 +165,9 @@ def explicit_criterion_match(
             if item.section == "role":
                 continue
             for clause in re.split(r"[.;\n]", item.text):
-                if not mentions(clause, option) or NEGATIVE_EVIDENCE.search(
-                    normalized(clause)
-                ):
+                if not _mentions_criterion_option(
+                    clause, option
+                ) or NEGATIVE_EVIDENCE.search(normalized(clause)):
                     continue
                 if criterion.kind == "language":
                     direct = (

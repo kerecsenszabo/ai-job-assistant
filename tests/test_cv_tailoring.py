@@ -31,6 +31,7 @@ from assistant.cv_tailoring import (
     request,
     score_matches,
     select_evidence,
+    source_clauses,
     source_evidence,
     source_option,
     source_option_pattern,
@@ -604,6 +605,30 @@ def test_parser_excludes_headings_and_benefits_but_keeps_later_requirements():
     parsed = parse_job(RunnableLambda(respond), description)
     assert [item.quote for item in parsed.requirements] == expected
     assert parsed.requirements[-1].importance == "responsibility"
+
+
+def test_source_clauses_split_pasted_icon_bullets():
+    source = (
+        "Technologies:⚪ Python⚪ Docker, Kubernetes⚪ Git\n"
+        "Responsibilities:🟢 Build services🟢 Monitor systems\n"
+        "Requirements:✔ Python✔ Docker\n"
+        "Preferred:🟩 RAG🟩 AI agents"
+    )
+    assert source_clauses(source) == [
+        "Technologies:",
+        "Python",
+        "Docker, Kubernetes",
+        "Git",
+        "Responsibilities:",
+        "Build services",
+        "Monitor systems",
+        "Requirements:",
+        "Python",
+        "Docker",
+        "Preferred:",
+        "RAG",
+        "AI agents",
+    ]
 
 
 def test_parser_skips_benefits_only_job_without_model_calls():

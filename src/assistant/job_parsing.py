@@ -141,7 +141,9 @@ def source_clauses(line: str) -> list[str]:
     return [
         part.strip()
         for part in re.split(
-            r"\n|\s*•\s*|(?<=;)\s+(?=(?:You|We|Your|Our|The|This|Thus|"
+            r"\n|\s*(?:•|[\u26AA\u26AB\u2714\u2705\u2611]|"
+            r"[\U0001F7E0-\U0001F7EB])\s*|"
+            r"(?<=;)\s+(?=(?:You|We|Your|Our|The|This|Thus|"
             r"Moreover|Additionally)\b)|(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!vs\.)"
             r"(?!NET\b)(?:\s+|(?=[A-Z]))(?=[A-Z])",
             line,

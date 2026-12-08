@@ -208,6 +208,7 @@ def _tailor_with_report(
             selected,
             description,
             diagnostics,
+            rewrite_summary=False,
             retries=retries,
         )
     return result, report

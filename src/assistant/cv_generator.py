@@ -250,7 +250,7 @@ def _normalize_source_cv(data: object) -> object:
         return data
     normalized = dict(data)
     normalized.pop("title", None)
-    normalized.pop("website", None)
+    website = normalized.pop("website", None)
     if isinstance(normalized.get("summary"), list) and all(
         isinstance(item, str) for item in normalized["summary"]
     ):
@@ -270,6 +270,36 @@ def _normalize_source_cv(data: object) -> object:
                 item["bullets"] = highlights
             adapted.append(item)
         normalized["experience"] = adapted
+        # The website's AI-engineering section contains source facts that are
+        # not repeated in the structured experience entries, notably the
+        # candidate's AI-assisted development tooling. Keep those statements
+        # with the newest experience so matching and rewriting can cite them
+        # without inventing a separate employer or role.
+        if (
+            adapted
+            and isinstance(adapted[0], dict)
+            and isinstance(website, dict)
+            and isinstance(website.get("ai_engineering"), list)
+        ):
+            newest = dict(adapted[0])
+            bullets = list(newest.get("bullets") or [])
+            seen = {
+                " ".join(text.split()).casefold()
+                for text in bullets
+                if isinstance(text, str)
+            }
+            for value in website["ai_engineering"]:
+                if not isinstance(value, str) or not value.strip():
+                    continue
+                text = " ".join(value.split())
+                key = text.casefold()
+                if key in seen:
+                    continue
+                bullets.append(text)
+                seen.add(key)
+            newest["bullets"] = bullets
+            adapted[0] = newest
+            normalized["experience"] = adapted
     return normalized
 
 
