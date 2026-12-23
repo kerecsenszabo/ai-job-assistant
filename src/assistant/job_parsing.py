@@ -22,7 +22,7 @@ from assistant.cv_tailoring_core import (
 
 SECTION_IMPORTANCE = (
     (
-        r"what (?:we['\u2019]re|we are) looking for|requirements|"
+        r"what (?:we['\u2019]re|we are) looking for|required|requirements|"
         r"(?:required|minimum|essential|basic) qualifications|must[- ]haves?|"
         r"apply,? if you have|what does it take to fit the bill\?|"
         r"your qualifications(?:, your influence)?",
@@ -53,6 +53,10 @@ NON_REQUIREMENT_SECTIONS = (
     r"what we offer|why join us|about us|company overview|"
     r"our benefits|our hybrid work model"
 )
+STRUCTURAL_SECTIONS = (
+    r"(?:experience|education|knowledge,? skills(?: and languages)?|"
+    r"skills(?: and languages)?)"
+)
 
 
 def collapse_repeated_heading(line: str) -> str:
@@ -73,6 +77,7 @@ def is_job_heading(line: str) -> bool:
     heading = normalized(line).rstrip(":")
     return bool(
         re.fullmatch(NON_REQUIREMENT_SECTIONS, heading)
+        or re.fullmatch(STRUCTURAL_SECTIONS, heading)
         or re.fullmatch(JOB_SECTION_HEADINGS, heading)
         or any(re.fullmatch(pattern, heading) for pattern, _ in SECTION_IMPORTANCE)
     )
@@ -122,6 +127,8 @@ def assessable_job_lines(description: str) -> list[str]:
     for raw in prepared.splitlines():
         for line in source_clauses(raw):
             heading = normalized(line).rstrip(":")
+            if re.fullmatch(STRUCTURAL_SECTIONS, heading):
+                continue
             if re.fullmatch(NON_REQUIREMENT_SECTIONS, heading) or (
                 heading == "about the job" and has_description_section
             ):

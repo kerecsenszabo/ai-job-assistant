@@ -574,6 +574,15 @@ def _finish(
     contextual: set[str],
     report: TailoringReport,
 ) -> SkillSelection:
+    deduplicated = []
+    seen_concepts: set[str] = set()
+    for candidate in selected:
+        concept = _skill_concept(candidate.item.text)
+        if concept in seen_concepts:
+            continue
+        seen_concepts.add(concept)
+        deduplicated.append(candidate)
+    selected = deduplicated
     evidence_ids = {item.id for item in report.evidence}
     for candidate in selected:
         if candidate.item.id not in evidence_ids:
@@ -588,6 +597,14 @@ def _finish(
         ],
         scores={candidate.item.id: candidate.score for candidate in selected},
     )
+
+
+def _skill_concept(label: str) -> str:
+    """Collapse labels that communicate the same skill to the reader."""
+    key = " ".join(_tokens(label))
+    if key in {"azure", "microsoft azure"}:
+        return "azure"
+    return key
 
 
 def select_job_skills(

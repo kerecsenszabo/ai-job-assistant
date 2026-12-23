@@ -612,6 +612,41 @@ def test_parser_excludes_headings_and_benefits_but_keeps_later_requirements():
     assert parsed.requirements[-1].importance == "responsibility"
 
 
+def test_bare_required_heading_controls_the_experience_block():
+    description = (
+        "Experience\n"
+        "Required\n"
+        "Minimum five years operating Azure services.\n"
+        "Preferred\n"
+        "Relevant Microsoft certifications.\n"
+        "Knowledge, Skills and Languages\n"
+        "Required\n"
+        "Cloud security fundamentals.\n"
+    )
+    assert prepare_job_description(description) == description.rstrip()
+
+    def respond(prompt, **kwargs):
+        sources = json.loads(prompt.to_messages()[-1].content)["source_lines"]
+        return json.dumps(
+            {
+                "requirements": {
+                    source_id: {
+                        "importance": "responsibility",
+                        "criteria": [{"text": text, "kind": "general", "options": []}],
+                    }
+                    for source_id, text in sources.items()
+                }
+            }
+        )
+
+    parsed = parse_job(RunnableLambda(respond), description)
+    assert [item.importance for item in parsed.requirements] == [
+        "required",
+        "preferred",
+        "required",
+    ]
+
+
 def test_source_clauses_split_pasted_icon_bullets():
     source = (
         "Technologies:⚪ Python⚪ Docker, Kubernetes⚪ Git\n"
