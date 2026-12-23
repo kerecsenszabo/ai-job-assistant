@@ -1491,13 +1491,16 @@ def test_client_context_is_retained_when_anchor_is_not_relevant():
     )
     selected = select_evidence(report)
     assert [item.text for item in selected if item.section == "experience"] == (
-        cv.experience[0].bullets[:2]
+        cv.experience[0].bullets
     )
     assert [
         item_id
         for item_id in report.contextual_evidence_ids
         if item_id.startswith("experience/")
-    ] == ["experience/0/bullets/0"]
+    ] == [
+        "experience/0/bullets/0",
+        "experience/0/bullets/2",
+    ]
     source = next(item for item in selected if item.section == "experience")
     proposal = DraftSentence(
         id="b", target_id=source.id, source_ids=[source.id], text="Built a prototype."
@@ -1549,19 +1552,33 @@ def test_selection_prioritizes_matches_within_recency_aware_role_budgets():
 
     selected = select_evidence(report)
 
-    assert [item.bullet_index for item in selected if item.role_index == 0] == [6, 7]
-    assert [item.bullet_index for item in selected if item.role_index == 1] == [0, 1]
+    assert [item.bullet_index for item in selected if item.role_index == 0] == [
+        0,
+        1,
+        6,
+        7,
+    ]
+    assert [item.bullet_index for item in selected if item.role_index == 1] == [
+        0,
+        1,
+        2,
+        3,
+    ]
     assert report.contextual_evidence_ids == [
+        "experience/0/bullets/0",
+        "experience/0/bullets/1",
         "experience/1/bullets/0",
         "experience/1/bullets/1",
+        "experience/1/bullets/2",
+        "experience/1/bullets/3",
     ]
     assert report.selected_evidence_ids == [item.id for item in selected]
     assert select_evidence(report) == selected
-    assert len(report.contextual_evidence_ids) == 2
+    assert len(report.contextual_evidence_ids) == 6
     assert score_matches(report.requirements, report.matches, report.rubric) == score
 
 
-def test_recent_role_relevant_bullets_are_capped_at_five():
+def test_recent_role_relevant_bullets_are_capped_at_eight():
     cv = CV(
         name="Example",
         experience=[
@@ -1582,8 +1599,36 @@ def test_recent_role_relevant_bullets_are_capped_at_five():
     )
     assert [
         item.text for item in select_evidence(report) if item.section == "experience"
-    ] == cv.experience[0].bullets[:5]
+    ] == cv.experience[0].bullets
     assert report.contextual_evidence_ids == []
+
+
+def test_profile_relevant_fallback_fills_unused_role_budget():
+    cv = CV(
+        name="Example",
+        experience=[
+            Experience(
+                company="Current Co",
+                role="ML Engineer",
+                dates="2024",
+                bullets=[f"Built Python pipeline {index}." for index in range(12)],
+            )
+        ],
+    )
+    mapping = matches()[:1]
+    mapping[0].evidence_ids = ["experience/0/bullets/11"]
+    report = TailoringReport(
+        evidence=source_evidence(cv),
+        requirements=requirements()[:1],
+        matches=mapping,
+    )
+
+    selected = select_evidence(report)
+    experience = [item for item in selected if item.section == "experience"]
+
+    assert len(experience) == 8
+    assert experience[-1].id == "experience/0/bullets/11"
+    assert len(report.contextual_evidence_ids) == 7
 
 
 def test_general_polish_preserves_structure_and_rejects_invention(cv):

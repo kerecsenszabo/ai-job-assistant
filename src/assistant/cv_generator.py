@@ -46,11 +46,11 @@ CONTEXT_TOKENS = 20000
 # Models that answer with an empty string when reasoning is switched off.
 REASONING_REQUIRED = ("gpt-oss",)
 MAX_SKILLS = 14
-RECENT_ROLE_BULLETS = 5
-SECONDARY_ROLE_BULLETS = 4
-MIDDLE_ROLE_BULLETS = 3
-OLDER_ROLE_BULLETS = 2
-CONTEXT_BULLETS = 2
+RECENT_ROLE_BULLETS = 8
+SECONDARY_ROLE_BULLETS = 8
+MIDDLE_ROLE_BULLETS = 7
+OLDER_ROLE_BULLETS = 6
+CONTEXT_BULLETS = 4
 
 
 def supports_structured_output(model_name: str) -> bool:

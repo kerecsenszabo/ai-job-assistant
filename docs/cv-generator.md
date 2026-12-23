@@ -33,7 +33,10 @@ A job description or profile changes emphasis, never candidate facts.
    experience.
 3. Relevant skills and bullets are selected while preserving chronology and
    context for unmatched roles. Job-specific CVs use up to 14 skills and a
-   recency-aware bullet budget of 5/4/3/2 for the newest through oldest roles.
+   recency-aware bullet budget of 8/8/7/6 for the newest through oldest roles.
+   Direct requirement matches are selected first; remaining role depth is
+   filled with the strongest profile-relevant experience. Every role keeps at
+   least four bullets when available.
 4. The Profile section always uses the source CV summary unchanged. Job targeting
    changes the selected skills and experience bullets; selected bullets may be
    rewritten with source citations. Unsupported numbers, terms, ownership, scale,

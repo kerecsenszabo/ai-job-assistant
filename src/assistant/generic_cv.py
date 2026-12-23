@@ -331,13 +331,20 @@ def _term_score(text: str, weights: tuple[tuple[str, float], ...]) -> float:
     return score
 
 
-def _evidence_score(
+def _role_relevance_score(
     item: EvidenceItem, weights: tuple[tuple[str, float], ...]
 ) -> float:
     score = _term_score(item.text, weights)
     if item.section == "experience":
         score *= 2.0
         score += _term_score(item.context, weights) * 0.5
+    return round(score, 3)
+
+
+def _evidence_score(
+    item: EvidenceItem, weights: tuple[tuple[str, float], ...]
+) -> float:
+    score = _role_relevance_score(item, weights)
     if item.role_index is not None:
         score += max(0.0, 2.5 - item.role_index * 0.35)
     return round(score, 3)

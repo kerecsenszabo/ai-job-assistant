@@ -790,9 +790,10 @@ def role_bullet_limit(role_position: int, role_count: int) -> int:
 def _select_role_bullets(
     items: list[EvidenceItem],
     relevance: dict[str, float],
+    fallback_scores: dict[str, float],
     limit: int,
 ) -> tuple[list[EvidenceItem], list[str]]:
-    """Select relevant bullets while retaining client context and chronology."""
+    """Select relevant bullets, then fill remaining depth from role context."""
     anchors: dict[str, EvidenceItem] = {}
     anchor = None
     for item in items:
@@ -802,8 +803,8 @@ def _select_role_bullets(
             anchors[item.id] = anchor
 
     chosen: dict[str, EvidenceItem] = {}
-    relevant = [item for item in items if relevance.get(item.id, 0) > 0]
-    for item in sorted(relevant, key=lambda entry: -relevance[entry.id]):
+
+    def add(item: EvidenceItem) -> None:
         required = [item]
         if item.id in anchors:
             required.append(anchors[item.id])
@@ -811,7 +812,28 @@ def _select_role_bullets(
         if len(chosen) + len(additions) <= limit:
             chosen.update((entry.id, entry) for entry in additions)
 
-    # Keep roles visually present without padding them with unrelated material.
+    relevant = [item for item in items if relevance.get(item.id, 0) > 0]
+    for item in sorted(relevant, key=lambda entry: -relevance[entry.id]):
+        add(item)
+
+    # Direct job matches remain the priority. When they leave space in the role
+    # budget, use the same profile vocabulary as skill selection to include the
+    # strongest remaining experience rather than stopping at the first match.
+    fallback = sorted(
+        (
+            item
+            for item in items
+            if item.id not in chosen and fallback_scores.get(item.id, 0) > 0
+        ),
+        key=lambda item: (-fallback_scores[item.id], item.bullet_index or 0),
+    )
+    for item in fallback:
+        if len(chosen) >= limit:
+            break
+        add(item)
+
+    # Keep roles visually present even when neither the job nor profile has a
+    # positive match. These contextual bullets remain explicitly reported.
     context_floor = min(CONTEXT_BULLETS, limit, len(items))
     if len(chosen) < context_floor:
         for item in items:
@@ -839,8 +861,16 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
             relevance[source_id] = relevance.get(source_id, 0) + (
                 report.rubric.weight(requirements[match.requirement_id]) * credit
             )
-    from assistant.generic_cv import GENERIC_ML_PROFILE
+    from assistant.generic_cv import GENERIC_ML_PROFILE, _role_relevance_score
     from assistant.cv_skills import select_job_skills
+
+    fallback_scores = {
+        item.id: _role_relevance_score(
+            item, GENERIC_ML_PROFILE.effective_term_weights
+        )
+        for item in report.evidence
+        if item.section == "experience"
+    }
 
     skill_selection = select_job_skills(
         report,
@@ -863,6 +893,7 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
         ordered, contextual = _select_role_bullets(
             items,
             relevance,
+            fallback_scores,
             role_bullet_limit(role_position, role_count),
         )
         selected.extend(ordered)
