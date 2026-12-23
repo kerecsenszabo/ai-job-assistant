@@ -494,7 +494,9 @@ def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
         lines += [r"\section*{Skills}", escape_latex(", ".join(cv.skills))]
     if cv.experience:
         lines.append(r"\section*{Experience}")
-        for item in cv.experience:
+        for index, item in enumerate(cv.experience):
+            if index:
+                lines.append(r"\vspace{0.45em}")
             lines += [
                 rf"\noindent\textbf{{{escape_latex(item.role)}}} -- "
                 rf"{escape_latex(item.company)} \hfill {escape_latex(item.dates)}",

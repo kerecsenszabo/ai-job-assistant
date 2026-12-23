@@ -174,6 +174,30 @@ def test_latex_renders_anonymous_project_bullets_under_employer_heading():
     assert cv.model_dump_json() == original
 
 
+def test_latex_adds_space_between_work_experiences():
+    cv = CV(
+        name="Example",
+        experience=[
+            {
+                "company": "Current Co",
+                "role": "Engineer",
+                "dates": "2024 - Present",
+                "bullets": ["Built Python pipelines."],
+            },
+            {
+                "company": "Previous Co",
+                "role": "Developer",
+                "dates": "2022 - 2024",
+                "bullets": ["Developed SQL reports."],
+            },
+        ],
+    )
+
+    latex = to_latex(cv)
+
+    assert latex.count(r"\vspace{0.45em}") == len(cv.experience) - 1
+
+
 def test_cli_writes_separate_report_not_match_score_in_cv(
     tmp_path, monkeypatch, capsys
 ):
