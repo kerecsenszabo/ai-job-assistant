@@ -123,7 +123,7 @@ Run `job-assistant models` for an accessible overview of the active provider,
 the default model for each provider, and available model suggestions. Use
 `job-assistant models --json` for scripting.
 
-The cloud default is `deepseek-v4.1-flash:cloud` and is selected automatically.
+The cloud default is `deepseek-v4.1-flash:1214` and is selected automatically.
 The local default is `granite4.2:3b`; `qwen3.5:2b` is the low-memory suggestion.
 `gemma4:31b-cloud` had the highest recorded match coverage. Cloud runs require
 `OLLAMA_API_KEY`. Select local processing explicitly with `--provider local` or
@@ -134,7 +134,7 @@ Provider defaults can be changed in `.env`:
 ```bash
 JOB_ASSISTANT_PROVIDER=cloud
 JOB_ASSISTANT_MODEL=granite4.2:3b
-JOB_ASSISTANT_CLOUD_MODEL=deepseek-v4.1-flash:cloud
+JOB_ASSISTANT_CLOUD_MODEL=deepseek-v4.1-flash:1214
 ```
 
 `--model` overrides the selected provider's default for one run.

@@ -21,12 +21,12 @@ def test_both_providers_have_shared_defaults(monkeypatch):
     monkeypatch.delenv(model_config.CLOUD_MODEL_ENV, raising=False)
 
     assert model_config.default_model("local") == "granite4.2:3b"
-    assert model_config.default_model("cloud") == "deepseek-v4.1-flash:cloud"
+    assert model_config.default_model("cloud") == "deepseek-v4.1-flash:1214"
 
     provider, selected, args = resolve()
     assert (provider, selected, args.cloud) == (
         "cloud",
-        "deepseek-v4.1-flash:cloud",
+        "deepseek-v4.1-flash:1214",
         True,
     )
 
@@ -91,12 +91,12 @@ def test_models_command_prints_machine_readable_configuration(
     payload = json.loads(capsys.readouterr().out)
     assert payload["selected"] == {
         "provider": "cloud",
-        "model": "deepseek-v4.1-flash:cloud",
+        "model": "deepseek-v4.1-flash:1214",
     }
     assert payload["defaults"] == {
         "provider": "cloud",
         "local": "granite4.2:3b",
-        "cloud": "deepseek-v4.1-flash:cloud",
+        "cloud": "deepseek-v4.1-flash:1214",
     }
     assert payload["options"]["cloud"][0]["name"] == payload["selected"]["model"]
 

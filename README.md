@@ -81,7 +81,7 @@ uv run job-assistant benchmark report
 ```
 
 Cloud processing is the default. Set `OLLAMA_API_KEY`; the default model is
-`deepseek-v4.1-flash:cloud`. Cloud requests send the selected CV and job text
+`deepseek-v4.1-flash:1214`. Cloud requests send the selected CV and job text
 to Ollama.
 
 ```bash
@@ -95,7 +95,7 @@ Run `uv run job-assistant models` to see the active provider, defaults, and
 available models. The default provider is cloud. Use `--provider local` to run
 a local model; `--cloud` remains a shortcut for cloud processing.
 
-The cloud default is `deepseek-v4.1-flash:cloud` and requires `OLLAMA_API_KEY`.
+The cloud default is `deepseek-v4.1-flash:1214` and requires `OLLAMA_API_KEY`.
 The local default is `granite4.2:3b`. Override either default in `.env` without
 changing the command line:
 

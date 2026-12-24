@@ -8,7 +8,7 @@ import os
 from dataclasses import asdict, dataclass
 
 LOCAL_DEFAULT_MODEL = "granite4.2:3b"
-CLOUD_DEFAULT_MODEL = "deepseek-v4.1-flash:cloud"
+CLOUD_DEFAULT_MODEL = "deepseek-v4.1-flash:1214"
 
 PROVIDERS = ("local", "cloud")
 PROVIDER_ENV = "JOB_ASSISTANT_PROVIDER"

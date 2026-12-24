@@ -596,7 +596,7 @@ def test_tailor_cv_passes_optional_cache_settings(tmp_path, monkeypatch, opt_in)
                 "matching_cache": None,
                 "refresh_matching": False,
                 "model_identity": None,
-                    "model_name": "deepseek-v4.1-flash:cloud",
+                    "model_name": "deepseek-v4.1-flash:1214",
                 "retries": 0,
             },
         )
@@ -604,7 +604,7 @@ def test_tailor_cv_passes_optional_cache_settings(tmp_path, monkeypatch, opt_in)
 
 
 def test_default_model_is_current_winner():
-    assert cv_generator.MODEL == "deepseek-v4.1-flash:cloud"
+    assert cv_generator.MODEL == "deepseek-v4.1-flash:1214"
 
 
 def test_cli_can_disable_matching_cache(tmp_path, monkeypatch):
