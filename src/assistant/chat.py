@@ -1,12 +1,12 @@
-"""Chat locally with your indexed CV and job descriptions."""
+"""Chat locally with the CVs, job descriptions and reports remembered by Lifemem."""
 
 import argparse
-from pathlib import Path
 
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
 
+from assistant import lifemem_kb
 from assistant.model_config import add_model_arguments, resolve_model_selection
 
 console = Console()
@@ -18,31 +18,16 @@ def main(argv: list[str] | None = None) -> None:
         description=__doc__,
     )
     add_model_arguments(parser)
-    parser.add_argument(
-        "--cv", type=Path, help="CV PDF or JSON to index before chatting"
-    )
-    parser.add_argument(
-        "--jobs",
-        type=Path,
-        nargs="*",
-        help="Jobs to index with --cv (default: data/job_descriptions; empty for CV only)",
-    )
     args = parser.parse_args(argv)
     resolve_model_selection(args, parser)
-    if args.jobs is not None and args.cv is None:
-        parser.error("--jobs requires --cv; omit both to chat with the existing index")
-    if args.cv is not None:
-        from assistant.ingest_data import index_documents
-
-        index_documents(args.cv, args.jobs)
+    if lifemem_kb.executable() is None:
+        parser.error(
+            "Lifemem is not installed. Install lifemem and run `lifemem career sync` "
+            "first, or set LIFEMEM_BIN to its executable."
+        )
 
     from assistant.rag_chain import ask
-    from assistant.vector_store import get_collection
 
-    if get_collection().count() == 0:
-        parser.error(
-            "No documents indexed. Run job-assistant chat --cv PATH first."
-        )
     console.print(
         Panel.fit(
             "[bold cyan]AI Job Assistant[/bold cyan] — CV & Job Chat\n"
@@ -51,7 +36,10 @@ def main(argv: list[str] | None = None) -> None:
         )
     )
 
-    console.print("[dim]Retrieves indexed CV and job-description evidence.[/dim]\n")
+    console.print(
+        "[dim]Retrieves page-cited evidence from Lifemem "
+        "(LIFEMEM_EXPOSE_SENSITIVITY applies).[/dim]\n"
+    )
 
     while True:
         try:
@@ -63,11 +51,15 @@ def main(argv: list[str] | None = None) -> None:
             break
 
         console.print("\n[bold blue]Assistant[/bold blue]")
-        with console.status("[dim]Thinking...[/dim]", spinner="dots"):
-            ask_options = {"model": args.model}
-            if args.cloud:
-                ask_options["cloud"] = True
-            response = ask(question, **ask_options)
+        try:
+            with console.status("[dim]Thinking...[/dim]", spinner="dots"):
+                ask_options = {"model": args.model}
+                if args.cloud:
+                    ask_options["cloud"] = True
+                response = ask(question, **ask_options)
+        except (lifemem_kb.LifememUnavailable, RuntimeError) as exc:
+            console.print(f"[red]{exc}[/red]")
+            continue
 
         console.print(Panel(response, border_style="blue", padding=(0, 1)))
 

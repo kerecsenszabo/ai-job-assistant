@@ -789,6 +789,20 @@ def main(argv: list[str] | None = None) -> None:
     report.performance.stage_seconds["export"] = time.perf_counter() - export_started
     report.performance.total_seconds = time.perf_counter() - started
     report_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    if args.job is not None:
+        from assistant import lifemem_kb
+
+        try:
+            registered = lifemem_kb.register_artifact(
+                report_path, args.job.stem, args.output.stem
+            )
+            if registered is not None:
+                print(
+                    "Lifemem: registered CV report "
+                    f"{registered.get('document_id')} v{registered.get('version')}."
+                )
+        except (OSError, RuntimeError) as exc:
+            print(f"Warning: Lifemem KB was not updated: {exc}")
     for warning in report.warnings:
         print(f"Warning: {warning}", file=sys.stderr)
     if args.job is not None:

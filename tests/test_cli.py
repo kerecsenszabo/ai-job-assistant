@@ -125,77 +125,46 @@ def test_public_commands_reject_unknown_options(command, capsys):
     assert "error:" in capsys.readouterr().err
 
 
-def test_chat_jobs_require_cv_before_indexing(capsys):
+def test_chat_requires_lifemem(monkeypatch, capsys):
+    monkeypatch.setattr(chat.lifemem_kb, "executable", lambda: None)
     with pytest.raises(SystemExit) as exc:
-        chat.main(["--jobs", "job.txt"])
+        chat.main([])
     assert exc.value.code == 2
-    assert "--jobs requires --cv" in capsys.readouterr().err
+    assert "Lifemem is not installed" in capsys.readouterr().err
+
+
+def test_chat_rejects_retired_indexing_options(capsys):
+    with pytest.raises(SystemExit) as exc:
+        chat.main(["--cv", "cv.pdf"])
+    assert exc.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
 
 
 @pytest.fixture
 def chat_dependencies(monkeypatch):
-    from assistant import ingest_data, rag_chain, vector_store
+    from assistant import rag_chain
 
-    index = Mock()
     ask = Mock(return_value="Source-grounded answer")
-    collection = Mock()
-    collection.count.return_value = 1
-    monkeypatch.setattr(ingest_data, "index_documents", index)
+    monkeypatch.setattr(chat.lifemem_kb, "executable", lambda: "lifemem")
     monkeypatch.setattr(rag_chain, "ask", ask)
-    monkeypatch.setattr(vector_store, "get_collection", lambda: collection)
-    return index, ask, collection
+    return ask
 
 
-def test_chat_indexes_and_opens_session_in_one_command(
-    monkeypatch, chat_dependencies, tmp_path
-):
-    index, ask, _ = chat_dependencies
+def test_chat_queries_lifemem_and_opens_session(monkeypatch, chat_dependencies):
+    ask = chat_dependencies
     questions = iter(["What does the job require?", "exit"])
     monkeypatch.setattr(chat.Prompt, "ask", lambda *args: next(questions))
-    cv, job = tmp_path / "cv.pdf", tmp_path / "job.txt"
-    chat.main(["--cv", str(cv), "--jobs", str(job), "--model", "chosen-model"])
-    index.assert_called_once_with(cv, [job])
+    chat.main(["--model", "chosen-model"])
     ask.assert_called_once_with(
         "What does the job require?", model="chosen-model", cloud=True
     )
-
-
-@pytest.mark.parametrize("arguments,expected_jobs", [([], None), (["--jobs"], [])])
-def test_chat_selects_default_jobs_or_cv_only(
-    monkeypatch,
-    chat_dependencies,
-    tmp_path,
-    arguments,
-    expected_jobs,
-):
-    index, _, _ = chat_dependencies
-    monkeypatch.setattr(chat.Prompt, "ask", lambda *args: "quit")
-    cv = tmp_path / "cv.pdf"
-    chat.main(["--cv", str(cv), *arguments])
-    index.assert_called_once_with(cv, expected_jobs)
-
-
-def test_chat_reuses_existing_index(monkeypatch, chat_dependencies):
-    index, _, _ = chat_dependencies
-    monkeypatch.setattr(chat.Prompt, "ask", lambda *args: "exit")
-    chat.main([])
-    index.assert_not_called()
-
-
-def test_chat_empty_index_explains_first_use(chat_dependencies, capsys):
-    _, _, collection = chat_dependencies
-    collection.count.return_value = 0
-    with pytest.raises(SystemExit) as exc:
-        chat.main([])
-    assert exc.value.code == 2
-    assert "job-assistant chat --cv" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("interrupt", [EOFError, KeyboardInterrupt])
 def test_chat_exits_cleanly_on_terminal_interrupt(
     monkeypatch, chat_dependencies, interrupt
 ):
-    _, ask, _ = chat_dependencies
+    ask = chat_dependencies
     monkeypatch.setattr(chat.Prompt, "ask", Mock(side_effect=interrupt))
     cli.main(["chat"])
     ask.assert_not_called()

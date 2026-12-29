@@ -41,8 +41,7 @@ can then be generated with:
 uv run job-assistant generate --output output/cv.pdf
 ```
 
-The first run downloads the chat embedding model; PDF export may also download
-TeX resources.
+PDF export may also download TeX resources.
 
 ## Usage
 
@@ -59,16 +58,21 @@ Omit `--job` for a generic CV. Use `--profile` to choose
 `ai-engineering-agentic` or `ml-engineering-pipelines` instead of the default
 `generic-ml` profile.
 
-Index a CV and job descriptions, then chat with them:
+Chat is a thin local client over Lifemem's document knowledge base. Install
+Lifemem, remember your CV and job descriptions once, then chat with page-cited
+answers:
 
 ```bash
-uv run job-assistant chat \
-  --cv /path/to/private/cv.pdf \
-  --jobs data/job_descriptions/target.txt
-
-# Reuse the existing index
+lifemem career sync --cv /path/to/private/cv.json \
+  --jobs data/job_descriptions --reports output
 uv run job-assistant chat
 ```
+
+`LIFEMEM_EXPOSE_SENSITIVITY` applies (CVs and reports are private by default).
+Use `LIFEMEM_BIN` if the `lifemem` executable is not on `PATH`. No embeddings
+or Chroma index are used by chat. The assistant remains optional for Lifemem:
+`generate` attempts to register its report and log a private `cv_generated`
+event, but generation still succeeds when Lifemem is absent.
 
 Compare models on the tailoring workload:
 
@@ -118,9 +122,9 @@ files, and saves `.source.json` when importing a PDF. The tool preserves source
 facts and checks rewrites, but automated review cannot guarantee accuracy.
 Inspect the generated CV and report before sending it.
 
-Keep personal CVs in a private location. Generated files belong in `output/`,
-job descriptions in `data/job_descriptions/`, and the local chat index in
-`chroma_db/`; these paths are gitignored.
+Keep personal CVs in a private location. Generated files belong in `output/`
+and job descriptions in `data/job_descriptions/`; these paths are gitignored.
+Chat state lives in Lifemem under `~/.lifemem/` (override with `LIFEMEM_HOME`).
 
 ## Documentation
 
