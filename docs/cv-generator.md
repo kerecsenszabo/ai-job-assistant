@@ -21,6 +21,13 @@ exports and model comparisons to avoid repeating PDF extraction. The
 string or a list of sentences; languages require an explicit proficiency.
 Unknown fields are rejected.
 
+The canonical public source used by this project is
+`kerecsen.xyz/data/cv.json`, validated by `kerecsen.xyz/data/cv.schema.json`.
+It contains only portable career facts: `schema_version` (currently `1`),
+`title`, a string summary and experience `bullets`. Website-only content in
+`kerecsen.xyz/data/site.json` is ignored. Legacy website-shaped JSON is still
+accepted, but its `website` block is never copied into experience evidence.
+
 ## How Tailoring Works
 
 A job description or profile changes emphasis, never candidate facts.
@@ -82,7 +89,12 @@ Beside the requested PDF, generation writes:
 - `*.json`: the structured CV used for this run.
 - `*.tex`: the rendered LaTeX source.
 - `*.report.json`: requirements, matches, evidence, rewrite verdicts, warnings,
-  layout details, and timings.
+  layout details, timings, and source CV provenance. `source_cv_sha256` is the
+  canonical JSON hash used by Lifemem for document versions; it works for both
+  JSON and PDF-extracted CVs. `source_cv_schema_version` is set for JSON input,
+  and `source_cv_ref` adds a repository reference such as
+  `kerecsen.xyz@<commit>:data/cv.json` for a clean tracked JSON file (or
+  `@worktree` when it has uncommitted edits).
 - `*.source.json`: extracted facts when the input was a PDF.
 
 The source JSON is saved before tailoring and compilation, so it can remain

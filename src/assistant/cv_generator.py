@@ -20,6 +20,7 @@ from langchain_core.runnables import Runnable
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ConfigDict, Field
 
+from assistant.cv_provenance import source_cv_provenance
 from assistant.model_config import (
     CLOUD_DEFAULT_MODEL,
     add_model_arguments,
@@ -242,12 +243,19 @@ CLIENT_PREFIX = re.compile(r"^([^:()]+?)(?: \([^)]*\))?: ")
 
 
 def _normalize_source_cv(data: object) -> object:
-    """Adapt website-shaped CV JSON to the portable schema without losing facts."""
+    """Adapt the portable CV contract and legacy website-shaped JSON.
+
+    ``cv.json`` with ``schema_version`` is the canonical input. Website-only
+    fields are ignored and are never promoted into experience evidence.
+    """
     if not isinstance(data, dict):
         return data
     normalized = dict(data)
+    version = normalized.pop("schema_version", None)
+    if version is not None and (isinstance(version, bool) or version != 1):
+        raise ValueError(f"Unsupported CV schema_version: {version!r}. Expected 1.")
     normalized.pop("title", None)
-    website = normalized.pop("website", None)
+    normalized.pop("website", None)
     if isinstance(normalized.get("summary"), list) and all(
         isinstance(item, str) for item in normalized["summary"]
     ):
@@ -267,32 +275,6 @@ def _normalize_source_cv(data: object) -> object:
                 item["bullets"] = highlights
             adapted.append(item)
         normalized["experience"] = adapted
-        # The website's AI-engineering section contains source facts that are
-        # not repeated in the structured experience entries, notably the
-        # candidate's AI-assisted development tooling. Keep those statements
-        # with the newest experience so matching and rewriting can cite them
-        # without inventing a separate employer or role.
-        if (
-            adapted
-            and isinstance(adapted[0], dict)
-            and isinstance(website, dict)
-            and isinstance(website.get("ai_engineering"), list)
-        ):
-            newest = dict(adapted[0])
-            bullets = list(newest.get("bullets") or [])
-            seen = {" ".join(text.split()).casefold() for text in bullets if isinstance(text, str)}
-            for value in website["ai_engineering"]:
-                if not isinstance(value, str) or not value.strip():
-                    continue
-                text = " ".join(value.split())
-                key = text.casefold()
-                if key in seen:
-                    continue
-                bullets.append(text)
-                seen.add(key)
-            newest["bullets"] = bullets
-            adapted[0] = newest
-            normalized["experience"] = adapted
     return normalized
 
 
@@ -700,6 +682,7 @@ def main(argv: list[str] | None = None) -> None:
     llm = local_llm(args.model, cloud=args.cloud)
     with measure_run() as import_performance, measure_stage("import"):
         cv = load_cv(args.cv, llm=llm, retries=args.retries)
+    provenance = source_cv_provenance(args.cv, extracted=cv.model_dump(mode="json"))
     if args.cv.suffix.lower() == ".pdf":
         source_path = args.output.with_suffix(".source.json")
         source_path.parent.mkdir(parents=True, exist_ok=True)
@@ -734,6 +717,8 @@ def main(argv: list[str] | None = None) -> None:
         )
     else:
         cv, report = polish_with_report(cv, llm, profile=selected_profile, retries=args.retries)
+    for field, value in provenance.items():
+        setattr(report, field, value)
     report.performance.total_model_calls += import_performance.total_model_calls
     report.performance.stage_seconds.update(import_performance.stage_seconds)
     report.performance.stage_model_calls.update(import_performance.stage_model_calls)

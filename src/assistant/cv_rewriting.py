@@ -243,7 +243,7 @@ def capture_rewrite_response(raw: list[str], response: str) -> str:
         if trailing and (len(trailing) > 2 or set(trailing) != {"}"}):
             return response
         return json.dumps(value)
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return response
 
 

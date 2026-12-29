@@ -6,6 +6,18 @@ All notable changes to AI Job Assistant are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Versioned portable CV support (`schema_version: 1`, optional professional
+  `title`) and source provenance in reports (`source_cv_sha256`,
+  `source_cv_schema_version` and a repository/commit `source_cv_ref` when
+  available). Lifemem can link reports to the exact CV version by content hash.
+
+### Changed
+- Website-only `website` content in legacy CV JSON is ignored instead of being
+  appended to the newest experience, so website copy can never become CV evidence.
+- Support Python 3.12, 3.13 and 3.14 (`requires-python = ">=3.12"`), with a CI
+  test matrix covering all three and wheel smoke tests on 3.12 and 3.14.
+
 ## [0.3.2] - 2026-12-29
 
 ### Removed

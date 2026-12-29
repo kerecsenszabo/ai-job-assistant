@@ -9,13 +9,13 @@ with DeepSeek by default. Select `--provider local` to run a local model instead
 
 ## Quick Start
 
-Requires Python 3.14, [uv](https://docs.astral.sh/uv/), Ollama, and Tectonic or
-pdflatex. On macOS:
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/), Ollama, and Tectonic or
+pdflatex. The project is tested on Python 3.12, 3.13 and 3.14. On macOS:
 
 ```bash
 brew install uv ollama tectonic
 uv python install 3.14
-uv sync --python 3.14
+uv sync
 ```
 
 Start Ollama in a separate terminal:

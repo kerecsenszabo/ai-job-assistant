@@ -16,21 +16,29 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --locked --python 3.14
+      - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - name: Privacy scan (no personal data or secrets in tracked files)
         run: uv run python scripts/privacy_scan.py
 
   test:
+    # Keep in sync with `requires-python` and the classifiers in pyproject.toml:
+    # every supported Python is tested on the latest Ubuntu.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --locked --python 3.14
-      - run: uv run pytest
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --no-sync pytest
+        env:
+          PYTHONUTF8: "1"
 
   build:
     runs-on: ubuntu-latest
@@ -40,10 +48,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --locked --python 3.14
+      - run: uv sync --locked
       - run: uv build
-      - name: Smoke-test the wheel and CLI
+      - name: Smoke-test the wheel on the oldest and newest supported Python
         run: |
-          uv run job-assistant --version
-          uv run job-assistant --help >/dev/null
-          uv run python -c "import assistant; print(assistant.__version__)"
+          for py in 3.12 3.14; do
+            echo "::group::Python $py"
+            uvx --python "$py" --from dist/*.whl job-assistant --version
+            uvx --python "$py" --from dist/*.whl job-assistant --help >/dev/null
+            echo "::endgroup::"
+          done

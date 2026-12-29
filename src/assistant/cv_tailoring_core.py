@@ -188,6 +188,9 @@ class TailoringReport(StrictModel):
     matching_analysis_cached: bool = False
     matching_fingerprint: str | None = None
     model_identity: str | None = None
+    source_cv_sha256: str | None = None
+    source_cv_schema_version: int | None = None
+    source_cv_ref: str | None = None
     performance: RunPerformance = Field(default_factory=RunPerformance)
 
 

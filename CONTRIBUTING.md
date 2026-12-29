@@ -24,7 +24,7 @@ welcome.
 
 ```bash
 git clone https://github.com/kerecsenszabo/ai-job-assistant && cd ai-job-assistant
-uv sync --python 3.14
+uv sync                      # dev on Python 3.14 (from .python-version); project supports >=3.12
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run python scripts/privacy_scan.py
@@ -41,6 +41,13 @@ stubs and synthetic fixtures.
   the evidence and privacy rules stay intact.
 - When changing a prompt or output format, add or update tests with synthetic data and
   check that the Lifemem chat/report hooks remain optional.
+
+## Code style
+
+- Python 3.12+ typing, `from __future__ import annotations`, line length 100.
+- Supported versions are 3.12, 3.13 and 3.14; CI tests all three on Ubuntu. Do not use syntax
+  or stdlib features newer than 3.12 in `src/` or `tests/`.
+- `ruff check` and `ruff format --check` must pass.
 
 ## Commit and PR conventions
 

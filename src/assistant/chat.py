@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> None:
     while True:
         try:
             question = Prompt.ask("\n[bold green]You[/bold green]")
-        except KeyboardInterrupt, EOFError:
+        except (KeyboardInterrupt, EOFError):
             break
 
         if question.strip().lower() in {"exit", "quit", "q"}:

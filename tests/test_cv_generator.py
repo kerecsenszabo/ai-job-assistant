@@ -1,12 +1,41 @@
+import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from langchain_core.runnables import RunnableLambda
 
 from assistant import cli, cv_generator
-from assistant.cv_generator import CV, PageSettings, escape_latex, to_latex
+from assistant.cv_generator import CV, PageSettings, escape_latex, load_cv, to_latex
+from assistant.cv_provenance import source_cv_provenance
 from assistant.cv_tailoring import TailoringReport
+
+
+def _portable_cv() -> dict:
+    return {
+        "schema_version": 1,
+        "name": "Example",
+        "title": "AI Engineer",
+        "email": "example@example.com",
+        "phone": "",
+        "location": "Budapest",
+        "links": [],
+        "summary": "First paragraph.\n\nSecond paragraph.",
+        "skills": ["Python"],
+        "experience": [
+            {
+                "company": "Example Co",
+                "role": "Engineer",
+                "dates": "2024 - Present",
+                "bullets": ["Built Python services."],
+            }
+        ],
+        "education": [],
+        "publications": [],
+        "certifications": [],
+        "languages": [{"name": "English", "proficiency": "Fluent"}],
+    }
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +85,83 @@ def test_languages_are_optional_for_existing_source_cvs():
     cv = CV(name="Example")
     assert cv.languages == []
     assert r"\section*{Languages}" not in to_latex(cv)
+
+
+def test_load_cv_accepts_versioned_portable_contract(tmp_path):
+    source = tmp_path / "cv.json"
+    source.write_text(json.dumps(_portable_cv()), encoding="utf-8")
+
+    cv = load_cv(source)
+
+    assert cv.name == "Example"
+    assert cv.summary == "First paragraph.\n\nSecond paragraph."
+    assert cv.experience[0].bullets == ["Built Python services."]
+
+
+def test_load_cv_ignores_website_copy_and_never_promotes_it_to_evidence(tmp_path):
+    data = _portable_cv()
+    del data["schema_version"]
+    data["summary"] = ["First paragraph.", "Second paragraph."]
+    data["experience"][0]["highlights"] = ["A legacy highlight."]
+    data["website"] = {"ai_engineering": ["Website-only claim that must not become a role bullet."]}
+    source = tmp_path / "legacy-cv.json"
+    source.write_text(json.dumps(data), encoding="utf-8")
+
+    cv = load_cv(source)
+
+    assert cv.summary == "First paragraph. Second paragraph."
+    assert cv.experience[0].bullets == ["Built Python services."]
+    assert all("Website-only claim" not in bullet for bullet in cv.experience[0].bullets)
+
+
+def test_load_cv_rejects_unsupported_schema_version(tmp_path):
+    data = _portable_cv() | {"schema_version": 2}
+    source = tmp_path / "cv.json"
+    source.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Unsupported CV schema_version"):
+        load_cv(source)
+
+
+def test_source_cv_provenance_matches_canonical_json_hash(tmp_path):
+    data = _portable_cv()
+    source = tmp_path / "cv.json"
+    source.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    expected = hashlib.sha256(
+        json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+    provenance = source_cv_provenance(source)
+
+    assert provenance == {
+        "source_cv_sha256": expected,
+        "source_cv_schema_version": 1,
+    }
+
+
+def test_source_cv_provenance_uses_clean_git_reference_and_marks_edits(tmp_path):
+    repo = tmp_path / "career-source"
+    (repo / "data").mkdir(parents=True)
+    source = repo / "data" / "cv.json"
+    source.write_text(json.dumps(_portable_cv()), encoding="utf-8")
+    for arguments in (
+        ["init", "-q"],
+        ["config", "user.email", "example@example.com"],
+        ["config", "user.name", "Example"],
+        ["add", "data/cv.json"],
+        ["commit", "-qm", "Add CV"],
+    ):
+        subprocess.run(["git", "-C", str(repo), *arguments], check=True)
+
+    clean = source_cv_provenance(source)
+    assert clean["source_cv_ref"].startswith("career-source@")
+    assert clean["source_cv_ref"].endswith(":data/cv.json")
+    assert "@worktree" not in clean["source_cv_ref"]
+
+    source.write_text(json.dumps(_portable_cv(), indent=4), encoding="utf-8")
+    edited = source_cv_provenance(source)
+    assert edited["source_cv_sha256"] == clean["source_cv_sha256"]
+    assert edited["source_cv_ref"] == "career-source@worktree:data/cv.json"
 
 
 def test_ai_native_practice_is_not_part_of_cv_schema_or_rendering():
@@ -233,6 +339,17 @@ def test_cli_writes_separate_report_not_match_score_in_cv(tmp_path, monkeypatch,
     audit = json.loads(output.with_suffix(".report.json").read_text())
     assert "match_percent" not in exported
     assert audit["match_percent"] == 50
+    source_data = json.loads(source.read_text(encoding="utf-8"))
+    assert (
+        audit["source_cv_sha256"]
+        == hashlib.sha256(
+            json.dumps(
+                source_data, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode()
+        ).hexdigest()
+    )
+    assert audit["source_cv_schema_version"] is None
+    assert audit["source_cv_ref"] is None
     captured = capsys.readouterr()
     assert "50.0%" in captured.out
     assert "not a hiring probability" in captured.out

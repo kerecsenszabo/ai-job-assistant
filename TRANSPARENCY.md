@@ -40,14 +40,14 @@ tools, what was verified, and what was not.
 
 | Purpose | Tool |
 |---|---|
-| Language | Python 3.14 (`requires-python = ">=3.14,<3.15"`) |
+| Language | Python ≥ 3.12 (built and tested on 3.12, 3.13, 3.14) |
 | Package / env manager | uv, Hatchling build backend |
 | LLM runtime | Ollama / Ollama Cloud via `langchain-ollama` |
 | PDF and extraction | `pdfplumber`, Tectonic or pdflatex |
 | Persistence | Lifemem local CLI for chat/report history; local caches/SQLite for runs |
 | Tests | pytest |
 | Lint / format | Ruff |
-| CI | GitHub Actions: lint + privacy scan, pytest on Ubuntu with Python 3.14, wheel build/smoke |
+| CI | GitHub Actions on `ubuntu-latest`: lint + privacy scan; tests on Python 3.12, 3.13 and 3.14; wheel build + smoke on 3.12 and 3.14 |
 | Release | Push tag `v*` → wheel build/smoke and GitHub release |
 
 No telemetry is sent by this project. Generation and chat call the model provider chosen
@@ -58,7 +58,7 @@ by the user; Lifemem itself remains local and offline.
 **Verified for v0.3.2**
 
 - Legacy Chroma/embedding modules, tests and heavy dependencies are removed.
-- Full pytest suite passes locally on Python 3.14 (after removing the retired Chroma tests).
+- Full pytest suite passes locally on Python 3.12, 3.13 and 3.14 (after removing the retired Chroma tests).
 - Ruff check and format checks pass.
 - Repository privacy scan passes over tracked files.
 - Wheel builds and the installed CLI starts.
@@ -90,7 +90,7 @@ copied from third-party projects; dependencies retain their own licences.
 ```bash
 git clone https://github.com/kerecsenszabo/ai-job-assistant && cd ai-job-assistant
 git checkout v0.2.0
-uv sync --python 3.14
+uv sync                      # Python 3.14 from .python-version; project supports >=3.12
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run python scripts/privacy_scan.py

@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             text = path.read_text(encoding="utf-8")
-        except OSError, UnicodeDecodeError:
+        except (OSError, UnicodeDecodeError):
             continue
         scanned += 1
         findings.extend(scan_text(relpath, text))
