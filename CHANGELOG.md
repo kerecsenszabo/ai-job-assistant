@@ -6,6 +6,14 @@ All notable changes to AI Job Assistant are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
+### Added
+- PyPI trusted publishing in the release workflow.
+
+### Changed
+- Default cloud model updated to `deepseek-v4.1-flash:1214`.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
