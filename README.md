@@ -72,8 +72,8 @@ uv run job-assistant chat
 ```
 
 `LIFEMEM_EXPOSE_SENSITIVITY` applies (CVs and reports are private by default).
-Use `LIFEMEM_BIN` if the `lifemem` executable is not on `PATH`. No embeddings
-or Chroma index are used by chat. The assistant remains optional for Lifemem:
+Use `LIFEMEM_BIN` if the `lifemem` executable is not on `PATH`. The legacy
+Chroma/embedding indexing path has been removed. The assistant remains optional for Lifemem:
 `generate` attempts to register its report and log a private `cv_generated`
 event, but generation still succeeds when Lifemem is absent.
 

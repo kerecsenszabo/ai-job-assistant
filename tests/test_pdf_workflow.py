@@ -10,7 +10,6 @@ from assistant import (
     cv_generator,
     cv_parser,
     cv_tailoring,
-    ingest_data,
     model_benchmark,
 )
 from assistant.cv_generator import CV, load_cv
@@ -314,98 +313,6 @@ def test_benchmark_pdf_import_is_shared_and_saved(pdf, source, tmp_path, monkeyp
     sources = list(tmp_path.glob("*.source.json"))
     assert len(sources) == 1
     assert CV.model_validate_json(sources[0].read_text()) == source
-
-
-def test_ingestion_indexes_cv_and_jobs_with_source_labels(pdf, tmp_path, monkeypatch):
-    from assistant import vector_store
-
-    job = tmp_path / "job.txt"
-    job.write_text("Python required")
-    calls = []
-    monkeypatch.setattr(vector_store, "clear_db", lambda: calls.append("clear"))
-    monkeypatch.setattr(
-        vector_store,
-        "ingest",
-        lambda chunks, source: calls.append((chunks, source)),
-    )
-    ingest_data.index_documents(pdf, [job])
-    assert calls == [
-        "clear",
-        (cv_parser.chunk_text(cv_parser.extract_text(pdf)), "cv:cv.pdf"),
-        (["Python required"], "jd:1:job.txt"),
-    ]
-
-
-def test_invalid_ingestion_input_does_not_clear_index(pdf, tmp_path, monkeypatch):
-    from assistant import vector_store
-
-    monkeypatch.setattr(vector_store, "clear_db", lambda: pytest.fail("Cleared existing index"))
-    with pytest.raises(FileNotFoundError):
-        ingest_data.index_documents(pdf, [tmp_path / "missing.txt"])
-
-
-def test_ingestion_default_jobs_include_only_supported_documents(pdf, tmp_path, monkeypatch):
-    from assistant import vector_store
-
-    jobs = tmp_path / "job_descriptions"
-    jobs.mkdir()
-    (jobs / "first.txt").write_text("Python required")
-    (jobs / "second.pdf").write_bytes(pdf.read_bytes())
-    (jobs / "ignored.json").write_text("{}")
-    (jobs / "directory.txt").mkdir()
-    monkeypatch.setattr(ingest_data, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(vector_store, "clear_db", lambda: None)
-    ingest = Mock()
-    monkeypatch.setattr(vector_store, "ingest", ingest)
-    ingest_data.index_documents(pdf)
-    assert [call.kwargs["source"] for call in ingest.call_args_list] == [
-        "cv:cv.pdf",
-        "jd:1:first.txt",
-        "jd:2:second.pdf",
-    ]
-    ingest.reset_mock()
-    ingest_data.index_documents(pdf, [])
-    ingest.assert_called_once_with(
-        cv_parser.chunk_text(cv_parser.extract_text(pdf)),
-        source="cv:cv.pdf",
-    )
-
-
-def test_clear_index_also_works_on_first_run(monkeypatch):
-    from assistant import vector_store
-
-    collection = Mock()
-    collection.get.return_value = {"ids": []}
-    monkeypatch.setattr(vector_store, "get_collection", lambda: collection)
-    vector_store.clear_db()
-    collection.delete.assert_not_called()
-
-
-def test_retrieval_labels_cv_and_job_passages(monkeypatch):
-    from assistant import vector_store
-
-    collection = Mock()
-    collection.count.return_value = 2
-    collection.query.return_value = {
-        "documents": [["CV fact", "Job requirement"]],
-        "metadatas": [[{"source": "cv:cv.pdf"}, {"source": "jd:1:job.txt"}]],
-    }
-    monkeypatch.setattr(vector_store, "get_collection", lambda: collection)
-    monkeypatch.setattr(vector_store, "embed", lambda texts: [[0.1]])
-    assert vector_store.search("Python") == [
-        "[cv:cv.pdf]\nCV fact",
-        "[jd:1:job.txt]\nJob requirement",
-    ]
-
-
-def test_empty_chat_index_reports_ingestion_instruction(monkeypatch):
-    from assistant import vector_store
-
-    collection = Mock()
-    collection.count.return_value = 0
-    monkeypatch.setattr(vector_store, "get_collection", lambda: collection)
-    with pytest.raises(ValueError, match="job-assistant chat --cv"):
-        vector_store.search("Python")
 
 
 def test_chat_uses_shared_model_and_source_labels(monkeypatch):

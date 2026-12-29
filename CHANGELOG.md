@@ -6,6 +6,13 @@ All notable changes to AI Job Assistant are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-29
+
+### Removed
+- Legacy Chroma/embedding modules (`vector_store`, `ingest_data`, `embeddings`),
+  their tests, and the `chromadb` / `sentence-transformers` dependencies. Chat has
+  used Lifemem since 0.2.0.
+
 ## [0.3.1] - 2026-12-29
 
 ### Added

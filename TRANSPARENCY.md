@@ -7,7 +7,7 @@ tools, what was verified, and what was not.
 
 | | |
 |---|---|
-| **Releases** | v0.2.0 (Lifemem integration and project baseline), 2026-12-29 |
+| **Releases** | v0.3.2 (legacy Chroma removal), v0.3.1 (PyPI publishing), v0.2.0 (Lifemem integration and project baseline), all 2026-12-29 |
 | **Maintainer / human** | Kerecsen Szabó ([@kerecsenszabo](https://github.com/kerecsenszabo)) — product direction, decisions, accountability |
 | **AI coding agent** | OpenCode — Plan agent for design discussion, Build agent for implementation |
 | **Model** | DeepSeek V4.1 Flash 1214 (`deepseek-v4.1-flash:1214`), provider: Ollama Cloud |
@@ -55,9 +55,10 @@ by the user; Lifemem itself remains local and offline.
 
 ## What was verified — and what was not
 
-**Verified for v0.2.0**
+**Verified for v0.3.2**
 
-- Full pytest suite passes locally on Python 3.14 (334 tests at release preparation).
+- Legacy Chroma/embedding modules, tests and heavy dependencies are removed.
+- Full pytest suite passes locally on Python 3.14 (after removing the retired Chroma tests).
 - Ruff check and format checks pass.
 - Repository privacy scan passes over tracked files.
 - Wheel builds and the installed CLI starts.
