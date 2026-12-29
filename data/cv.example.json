@@ -1,7 +1,7 @@
 {
   "name": "Ada Example",
   "email": "ada.example@example.com",
-  "phone": "+00 000 000 0000",
+  "phone": "555-0100",
   "location": "City, Country",
   "links": ["https://www.linkedin.com/in/example"],
   "languages": [

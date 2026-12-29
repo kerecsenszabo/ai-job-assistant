@@ -255,56 +255,125 @@ def get_profile(profile_id: str) -> GenericMLProfile:
         return PROFILE_REGISTRY[profile_id]
     except KeyError as exc:
         choices = ", ".join(sorted(PROFILE_REGISTRY))
-        raise ValueError(
-            f"Unknown CV profile {profile_id!r}. Choose one of: {choices}."
-        ) from exc
+        raise ValueError(f"Unknown CV profile {profile_id!r}. Choose one of: {choices}.") from exc
 
 
 MERGE_CATEGORIES: dict[str, tuple[str, ...]] = {
     "ai_rag": (
-        "rag", "llm", "chatbot", "hugging face", "chromadb", "prompt",
-        "agent", "agentic", "retrieval", "embedding", "vector database",
-        "tool calling", "function calling", "orchestration",
+        "rag",
+        "llm",
+        "chatbot",
+        "hugging face",
+        "chromadb",
+        "prompt",
+        "agent",
+        "agentic",
+        "retrieval",
+        "embedding",
+        "vector database",
+        "tool calling",
+        "function calling",
+        "orchestration",
     ),
     "classical_ml": (
-        "scikit-learn", "xgboost", "lightgbm", "catboost", "feature engineering",
-        "cross-validation", "classification", "regression", "forecasting",
+        "scikit-learn",
+        "xgboost",
+        "lightgbm",
+        "catboost",
+        "feature engineering",
+        "cross-validation",
+        "classification",
+        "regression",
+        "forecasting",
     ),
     "performance": ("benchmark", "performance", "tune", "tuning", "optimization", "profiling"),
     "quality": ("test", "pytest", "test-driven", "clean-code"),
     "delivery": ("delivered", "presented", "client", "project", "mvp", "agile team"),
     "release": ("model upgrade", "deployment risk", "a/b"),
     "model_lifecycle": (
-        "experiment tracking", "mlflow", "lineage", "a/b", "model upgrade",
+        "experiment tracking",
+        "mlflow",
+        "lineage",
+        "a/b",
+        "model upgrade",
     ),
     "deployment": (
-        "deploy", "deployment", "docker", "kubernetes", "bentoml", "github actions",
-        "infrastructure-as-code", "ci/cd",
+        "deploy",
+        "deployment",
+        "docker",
+        "kubernetes",
+        "bentoml",
+        "github actions",
+        "infrastructure-as-code",
+        "ci/cd",
     ),
     "operations": (
-        "production service", "incident", "logging", "monitoring", "retry", "timeout",
-        "error handling", "health check", "slo", "reliability", "support",
+        "production service",
+        "incident",
+        "logging",
+        "monitoring",
+        "retry",
+        "timeout",
+        "error handling",
+        "health check",
+        "slo",
+        "reliability",
+        "support",
     ),
     "software_build": (
-        "pc applications", "server-based", "data-collection", "data-storage",
-        "data-visualization", "c++",
+        "pc applications",
+        "server-based",
+        "data-collection",
+        "data-storage",
+        "data-visualization",
+        "c++",
     ),
     "data": (
-        "data", "pipeline", "sql", "dbt", "spark", "pyspark", "airflow", "kafka",
-        "database", "migration", "transformation", "databricks", "feature engineering",
+        "data",
+        "pipeline",
+        "sql",
+        "dbt",
+        "spark",
+        "pyspark",
+        "airflow",
+        "kafka",
+        "database",
+        "migration",
+        "transformation",
+        "databricks",
+        "feature engineering",
     ),
     "leadership": (
-        "design", "architecture", "mentor", "code owner", "code review", "debt", "release",
+        "design",
+        "architecture",
+        "mentor",
+        "code owner",
+        "code review",
+        "debt",
+        "release",
     ),
     "stakeholder": (
-        "market", "stakeholder", "requirement", "business", "planning", "supply-chain",
+        "market",
+        "stakeholder",
+        "requirement",
+        "business",
+        "planning",
+        "supply-chain",
         "founder",
     ),
     "model_development": (
-        "model", "recommender", "scikit", "xgboost", "inference", "evaluation",
+        "model",
+        "recommender",
+        "scikit",
+        "xgboost",
+        "inference",
+        "evaluation",
     ),
     "startup": (
-        "startups", "founders", "early-stage", "pcb",
+        "startups",
+        "founders",
+        "early-stage",
+        "pcb",
         "complete hardware and software solutions",
     ),
     "embedded": ("embedded", "microprocessor", "actuator", "pcb", "hardware"),
@@ -331,9 +400,7 @@ def _term_score(text: str, weights: tuple[tuple[str, float], ...]) -> float:
     return score
 
 
-def _role_relevance_score(
-    item: EvidenceItem, weights: tuple[tuple[str, float], ...]
-) -> float:
+def _role_relevance_score(item: EvidenceItem, weights: tuple[tuple[str, float], ...]) -> float:
     score = _term_score(item.text, weights)
     if item.section == "experience":
         score *= 2.0
@@ -341,23 +408,18 @@ def _role_relevance_score(
     return round(score, 3)
 
 
-def _evidence_score(
-    item: EvidenceItem, weights: tuple[tuple[str, float], ...]
-) -> float:
+def _evidence_score(item: EvidenceItem, weights: tuple[tuple[str, float], ...]) -> float:
     score = _role_relevance_score(item, weights)
     if item.role_index is not None:
         score += max(0.0, 2.5 - item.role_index * 0.35)
     return round(score, 3)
 
 
-def _targets_for_roles(
-    role_count: int, preferred: tuple[int, ...], total: int
-) -> dict[int, int]:
+def _targets_for_roles(role_count: int, preferred: tuple[int, ...], total: int) -> dict[int, int]:
     if role_count <= 0:
         return {}
     targets = {
-        role: max(1, preferred[role] if role < len(preferred) else 1)
-        for role in range(role_count)
+        role: max(1, preferred[role] if role < len(preferred) else 1) for role in range(role_count)
     }
     while sum(targets.values()) > total:
         adjustable = [role for role in reversed(sorted(targets)) if targets[role] > 1]
@@ -383,9 +445,7 @@ def _choose_role_items(
         return []
     available = sum(len(items) for items in items_by_role.values())
     if total >= available:
-        all_role_items = [
-            item for role in sorted(items_by_role) for item in items_by_role[role]
-        ]
+        all_role_items = [item for role in sorted(items_by_role) for item in items_by_role[role]]
         return sorted(
             all_role_items,
             key=lambda item: (item.role_index or 0, item.bullet_index or 0),
@@ -413,9 +473,7 @@ def _choose_role_items(
         ),
     )
     chosen.update(item.id for item in remaining[: max(0, total - len(chosen))])
-    all_role_items = [
-        item for role in sorted(items_by_role) for item in items_by_role[role]
-    ]
+    all_role_items = [item for role in sorted(items_by_role) for item in items_by_role[role]]
     return sorted(
         (item for item in all_role_items if item.id in chosen),
         key=lambda item: (item.role_index or 0, item.bullet_index or 0),
@@ -488,9 +546,7 @@ def select_generic_evidence(
 ) -> list[EvidenceItem]:
     """Select target-relevant source facts and group related role bullets."""
     weights = profile.effective_term_weights
-    report.selection_scores = {
-        item.id: _evidence_score(item, weights) for item in report.evidence
-    }
+    report.selection_scores = {item.id: _evidence_score(item, weights) for item in report.evidence}
     experience_items = [item for item in report.evidence if item.section == "experience"]
     roles: dict[int, list[EvidenceItem]] = {}
     for item in experience_items:
@@ -528,14 +584,10 @@ def select_generic_evidence(
     report.exported_evidence_ids = report.selected_evidence_ids.copy()
     skill_items = [item for item in report.evidence if item.section == "skills"]
     covered = {item.id for item in selected} | {
-        item_id
-        for item in selected
-        for item_id in (item.source_ids or [item.id])
+        item_id for item in selected for item_id in (item.source_ids or [item.id])
     }
     report.omitted_evidence_ids = [
-        item.id
-        for item in experience_items + skill_items
-        if item.id not in covered
+        item.id for item in experience_items + skill_items if item.id not in covered
     ]
     return selected
 
@@ -551,8 +603,7 @@ def build_generic_cv(cv: CV, selected: list[EvidenceItem]) -> CV:
                         "bullets": [
                             item.text
                             for item in selected
-                            if item.section == "experience"
-                            and item.role_index == index
+                            if item.section == "experience" and item.role_index == index
                         ]
                     }
                 )
@@ -568,11 +619,7 @@ def _targets_for_group_pool(
     grouped: dict[int, list[EvidenceItem]] = {}
     selected = set(report.selected_evidence_ids)
     for item in report.evidence:
-        if (
-            item.section == "experience"
-            and item.id in selected
-            and item.role_index is not None
-        ):
+        if item.section == "experience" and item.id in selected and item.role_index is not None:
             grouped.setdefault(item.role_index, []).append(item)
     chosen = _choose_role_items(
         grouped,
@@ -594,7 +641,7 @@ def _packed_cv(
     experience_total: int,
     skills_limit: int,
 ) -> CV:
-    selected = set(report.selected_evidence_ids)
+    set(report.selected_evidence_ids)
     selected_groups = _targets_for_group_pool(
         report,
         preferred=experience_targets,
@@ -621,7 +668,8 @@ def _packed_cv(
             role.model_copy(
                 update={
                     "bullets": [
-                        text for group_id, text in zip(group_ids, role.bullets)
+                        text
+                        for group_id, text in zip(group_ids, role.bullets, strict=False)
                         if group_id in kept_ids
                     ]
                 }
@@ -755,8 +803,7 @@ def fit_generic_cv_to_pages(
                 return candidate, settings, None
             report.final_page_count = pages
             report.layout_fallbacks.append(
-                f"layout fallback: {settings.font_size}pt, "
-                f"{settings.margin_cm:g}cm margins"
+                f"layout fallback: {settings.font_size}pt, {settings.margin_cm:g}cm margins"
             )
             if pages <= profile.max_pages:
                 return candidate, settings, pages

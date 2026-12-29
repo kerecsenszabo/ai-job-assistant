@@ -48,9 +48,7 @@ def report():
                 status=status,
                 reason=f"Automated verdict: {status}",
             )
-            for index, status in enumerate(
-                ("accepted", "accepted", "rejected", "unclear")
-            )
+            for index, status in enumerate(("accepted", "accepted", "rejected", "unclear"))
         ],
     )
 
@@ -77,9 +75,7 @@ def test_list_models_shows_current_suite(monkeypatch, capsys):
     benchmark.list_models()
     output = capsys.readouterr().out
     for model, size, tier in benchmark.MODEL_SUITE:
-        line = next(
-            line for line in output.splitlines() if line.startswith(model + " ")
-        )
+        line = next(line for line in output.splitlines() if line.startswith(model + " "))
         assert line.split() == [
             model,
             *size.split(),
@@ -93,10 +89,7 @@ def test_connect_creates_only_current_result_fields(tmp_path):
     path = tmp_path / "nested" / "benchmark.sqlite"
     for _ in range(2):
         with benchmark.connect(path) as connection:
-            columns = {
-                row[1]
-                for row in connection.execute("PRAGMA table_info(benchmark_results)")
-            }
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(benchmark_results)")}
             assert columns == set(benchmark.BenchmarkResult.__dataclass_fields__)
 
 
@@ -146,9 +139,7 @@ def test_save_result_persists_evidence_metrics_and_full_report(tmp_path, cv, rep
 
 
 def test_failed_case_without_report_keeps_metrics_null(tmp_path, cv):
-    failed = replace(
-        result(cv), status="error", error="Generation failed", output_json=None
-    )
+    failed = replace(result(cv), status="error", error="Generation failed", output_json=None)
     with benchmark.connect(tmp_path / "benchmark.sqlite") as connection:
         benchmark.save_result(connection, failed)
         row = connection.execute(
@@ -158,9 +149,7 @@ def test_failed_case_without_report_keeps_metrics_null(tmp_path, cv):
     assert row == ("error", "Generation failed", None, None, None, None)
 
 
-def test_benchmark_one_collects_output_audit_and_uses_job_cache(
-    tmp_path, monkeypatch, cv, report
-):
+def test_benchmark_one_collects_output_audit_and_uses_job_cache(tmp_path, monkeypatch, cv, report):
     job = tmp_path / "job.txt"
     job.write_text("Python required")
     cache = tmp_path / "jobs"
@@ -191,9 +180,7 @@ def test_benchmark_one_collects_output_audit_and_uses_job_cache(
         return source
 
     monkeypatch.setattr(benchmark, "tailor_cv", tailor)
-    measured = benchmark.benchmark_one(
-        "run", "local-model", job, 2, cv, job_cache=cache
-    )
+    measured = benchmark.benchmark_one("run", "local-model", job, 2, cv, job_cache=cache)
     assert calls == [
         (
             cv,
@@ -319,9 +306,7 @@ def test_benchmark_matrix_persists_successes_and_failures(
         retries,
         cloud=False,
     ):
-        cases.append(
-            (model, job.name, repetition, source, job_cache, refresh_job_analysis)
-        )
+        cases.append((model, job.name, repetition, source, job_cache, refresh_job_analysis))
         measured = replace(
             result(cv, **benchmark.report_metrics(TailorDiagnostics(report=report))),
             run_id=run_id,
@@ -352,9 +337,9 @@ def test_benchmark_matrix_persists_successes_and_failures(
     )
     assert unloaded == ["first", "second"]
     with sqlite3.connect(database) as connection:
-        assert connection.execute(
-            "SELECT context_tokens FROM benchmark_runs"
-        ).fetchone() == (benchmark.CONTEXT_TOKENS,)
+        assert connection.execute("SELECT context_tokens FROM benchmark_runs").fetchone() == (
+            benchmark.CONTEXT_TOKENS,
+        )
         assert connection.execute(
             "SELECT status, COUNT(*) FROM benchmark_results GROUP BY status ORDER BY status"
         ).fetchall() == [("error", 1), ("ok", 7)]
@@ -458,9 +443,7 @@ def test_report_shows_current_evidence_metrics(tmp_path, cv, report, capsys):
         benchmark.print_report(connection)
     output = capsys.readouterr().out
     line = next(
-        line
-        for line in output.splitlines()
-        if line.startswith("model ") and "avg s" not in line
+        line for line in output.splitlines() if line.startswith("model ") and "avg s" not in line
     )
     assert line.split()[-8:] == [
         "62.5%",
@@ -485,8 +468,6 @@ def test_report_does_not_treat_failed_cases_as_zero_coverage(tmp_path, cv, capsy
         benchmark.print_report(connection, "run")
     output = capsys.readouterr().out
     line = next(
-        line
-        for line in output.splitlines()
-        if line.startswith("model ") and "avg s" not in line
+        line for line in output.splitlines() if line.startswith("model ") and "avg s" not in line
     )
     assert "0/1" in line and "0.0%" not in line

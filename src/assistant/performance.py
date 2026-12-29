@@ -1,13 +1,13 @@
 """Per-run measurements without coupling model helpers to the CLI."""
 
-from contextlib import contextmanager
+import json
+import uuid
 from collections.abc import Mapping
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime
-import json
 from pathlib import Path
 from time import perf_counter
-import uuid
 
 from pydantic import BaseModel, Field
 
@@ -24,7 +24,8 @@ _current: ContextVar[RunPerformance | None] = ContextVar("cv_performance", defau
 _log_path: ContextVar[Path | None] = ContextVar("cv_call_log_path", default=None)
 _run_id: ContextVar[str | None] = ContextVar("cv_call_log_run_id", default=None)
 _benchmark_context: ContextVar[dict[str, object]] = ContextVar(
-    "cv_benchmark_log_context", default={}
+    "cv_benchmark_log_context",
+    default={},  # noqa: B039 - the default mapping is never mutated in place
 )
 _active_usage: ContextVar[dict[str, object] | None] = ContextVar(
     "cv_active_model_usage", default=None
@@ -103,9 +104,7 @@ def record_model_usage(usage: object, response_metadata: object = None) -> None:
         active["reasoning_tokens"] = reasoning
 
 
-def _pricing_for(
-    model: str, timestamp: datetime
-) -> tuple[dict[str, float] | None, str | None]:
+def _pricing_for(model: str, timestamp: datetime) -> tuple[dict[str, float] | None, str | None]:
     key = model.removesuffix("-cloud")
     if key.startswith("gemma4"):
         return _BASE_RATES_PER_MILLION["gemma4"], "standard"
@@ -130,15 +129,9 @@ def _estimated_cost(
     rates, tier = _pricing_for(model, timestamp)
     if rates is None:
         return None, None, None, None
-    cached = (
-        min(input_tokens, cached_input_tokens)
-        if isinstance(cached_input_tokens, int)
-        else 0
-    )
+    cached = min(input_tokens, cached_input_tokens) if isinstance(cached_input_tokens, int) else 0
     uncached = max(0, input_tokens - cached)
-    input_amount = (
-        uncached * rates["input"] + cached * rates["cached_input"]
-    ) / 1_000_000
+    input_amount = (uncached * rates["input"] + cached * rates["cached_input"]) / 1_000_000
     output_amount = output_tokens * rates["output"] / 1_000_000
     return (
         round(input_amount + output_amount, 10),
@@ -183,9 +176,7 @@ def measure_model_call(stage: str, attempt: int | None = None):
     performance = _current.get()
     if performance is not None:
         performance.total_model_calls += 1
-        performance.stage_model_calls[stage] = (
-            performance.stage_model_calls.get(stage, 0) + 1
-        )
+        performance.stage_model_calls[stage] = performance.stage_model_calls.get(stage, 0) + 1
     outcome = "ok"
     error_type = None
     usage: dict[str, object] = {}
@@ -200,8 +191,7 @@ def measure_model_call(stage: str, attempt: int | None = None):
         elapsed = perf_counter() - started
         if performance is not None:
             performance.stage_model_seconds[stage] = (
-                performance.stage_model_seconds.get(stage, 0.0)
-                + elapsed
+                performance.stage_model_seconds.get(stage, 0.0) + elapsed
             )
         path = _log_path.get()
         if path is not None:
@@ -219,9 +209,7 @@ def measure_model_call(stage: str, attempt: int | None = None):
                 if field in context:
                     record[field] = context[field]
             if "cloud" in context:
-                record["provider"] = (
-                    "ollama_cloud" if context["cloud"] else "ollama_local"
-                )
+                record["provider"] = "ollama_cloud" if context["cloud"] else "ollama_local"
             record.update(usage)
             if model and context.get("cloud") is True:
                 rates, tier = _pricing_for(model, timestamp)

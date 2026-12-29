@@ -1,9 +1,21 @@
 [project]
 name = "ai-job-assistant"
-version = "0.1.0"
-description = "Local evidence-first CV generation and job tailoring, with optional CV chat"
+version = "0.2.0"
+description = "Local evidence-first CV generation and job tailoring, with optional Lifemem-backed chat"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Kerecsen Szabó" }]
+keywords = ["cv", "job-search", "llm", "mcp", "lifemem", "career"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Utilities",
+]
 dependencies = [
     "langchain-core==1.6.6",
     "langchain-ollama==1.1.0",
@@ -26,7 +38,21 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/assistant"]
 
+[project.urls]
+Homepage = "https://github.com/kerecsenszabo/ai-job-assistant"
+Repository = "https://github.com/kerecsenszabo/ai-job-assistant"
+Issues = "https://github.com/kerecsenszabo/ai-job-assistant/issues"
+Changelog = "https://github.com/kerecsenszabo/ai-job-assistant/blob/main/CHANGELOG.md"
+
 [dependency-groups]
 dev = [
     "pytest==9.1.1",
+    "ruff>=0.17,<1",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

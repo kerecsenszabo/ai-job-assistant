@@ -8,8 +8,8 @@ import re
 from langchain_core.runnables import Runnable
 
 from assistant.cv_tailoring_core import (
-    ModelOutputError,
     EmptyModelResponseError,
+    ModelOutputError,
     ParsedJob,
     Requirement,
     RequirementCriterion,
@@ -66,9 +66,7 @@ def collapse_repeated_heading(line: str) -> str:
     for width in range(1, len(words) // 2 + 1):
         if len(words) % width == 0 and words == words[:width] * (len(words) // width):
             candidate = " ".join(words[:width])
-            if is_job_heading(candidate) or (
-                separator and width >= 2 and len(words) // width >= 3
-            ):
+            if is_job_heading(candidate) or (separator and width >= 2 and len(words) // width >= 3):
                 return candidate + (separator + rest if separator else "")
     return line
 
@@ -99,12 +97,8 @@ def prepare_job_description(description: str) -> str:
             and not is_job_heading(lines[-1])
             and (
                 re.match(r"^[a-z(]", line)
-                or re.search(
-                    r"(?:[,:]|\b(?:and|or|for|with|across|of|to|the))$", lines[-1]
-                )
-                or re.search(
-                    r"(?:\bin|such as|including)$", lines[-1], re.IGNORECASE
-                )
+                or re.search(r"(?:[,:]|\b(?:and|or|for|with|across|of|to|the))$", lines[-1])
+                or re.search(r"(?:\bin|such as|including)$", lines[-1], re.IGNORECASE)
             )
             and not lines[-1].endswith((".", "!", "?", ";"))
         ):
@@ -171,9 +165,7 @@ NON_TECHNOLOGY_OPTIONS = re.compile(
     r"practices|best-in-class|multi-metric)",
     re.IGNORECASE,
 )
-FUNCTION_WORDS = re.compile(
-    r"(?:and|or|for|with|using|that|the|in|to|of)", re.IGNORECASE
-)
+FUNCTION_WORDS = re.compile(r"(?:and|or|for|with|using|that|the|in|to|of)", re.IGNORECASE)
 REDUNDANT_DESCRIPTORS = re.compile(
     r"^(?:(?:leading )?ml frameworks|similar (?:tools|apis)|"
     r"working proficiency|ml ecosystem)$"
@@ -218,11 +210,7 @@ def quoted_capability_span(option: str, quote: str) -> str | None:
 
     pattern = (
         r"\b"
-        + (
-            rf"(?:\s+{CAPABILITY_FILLER}){{0,3}}\s+".join(
-                word_pattern(word) for word in words
-            )
-        )
+        + (rf"(?:\s+{CAPABILITY_FILLER}){{0,3}}\s+".join(word_pattern(word) for word in words))
         + r"\b"
     )
     match = re.search(pattern, canonical_text(quote), re.IGNORECASE)
@@ -293,14 +281,9 @@ def split_criterion(criterion: RequirementCriterion) -> list[RequirementCriterio
                         text=(
                             criterion.text
                             if len(criterion.text.split()) > 1
-                            and normalized(criterion.text)
-                            in normalized(criterion.quote)
+                            and normalized(criterion.text) in normalized(criterion.quote)
                             and len(criterion.options) == 1
-                            else (
-                                criterion.quote
-                                if len(criterion.options) == 1
-                                else option
-                            )
+                            else (criterion.quote if len(criterion.options) == 1 else option)
                         ),
                         quote=criterion.quote,
                         kind="general",
@@ -318,9 +301,7 @@ def split_criterion(criterion: RequirementCriterion) -> list[RequirementCriterio
                 f"A criterion option is absent from its source quote: {option!r} "
                 f"in {criterion.quote!r}."
             )
-        if previous_end is None or not OPTION_SEPARATOR.fullmatch(
-            quote[previous_end:position]
-        ):
+        if previous_end is None or not OPTION_SEPARATOR.fullmatch(quote[previous_end:position]):
             groups.append([])
         groups[-1].append(option)
         previous_end = position + len(normalized(option))
@@ -359,12 +340,10 @@ def split_criterion(criterion: RequirementCriterion) -> list[RequirementCriterio
                     "production": (
                         criterion.production
                         if len(groups) == 1
-                        else global_production
-                        or "in production" in normalized(scoped_quote)
+                        else global_production or "in production" in normalized(scoped_quote)
                     ),
                     "experience_required": (
-                        criterion.experience_required
-                        or mentions(criterion.quote, "experience")
+                        criterion.experience_required or mentions(criterion.quote, "experience")
                     ),
                 }
             )
@@ -375,9 +354,7 @@ def split_criterion(criterion: RequirementCriterion) -> list[RequirementCriterio
         # extracted options are generic descriptors, retain the source quote as
         # a general criterion instead of failing the entire job analysis.
         return [
-            criterion.model_copy(
-                update={"text": criterion.quote, "kind": "general", "options": []}
-            )
+            criterion.model_copy(update={"text": criterion.quote, "kind": "general", "options": []})
         ]
     return separated + general
 
@@ -427,22 +404,16 @@ def normalize_criteria(requirement: Requirement) -> list[RequirementCriterion]:
                 proficiency=language_statement.group("proficiency"),
             )
         )
-    expanded = [
-        part for criterion in source_criteria for part in split_criterion(criterion)
-    ]
+    expanded = [part for criterion in source_criteria for part in split_criterion(criterion)]
     for index, criterion in enumerate(expanded):
         if normalized(criterion.quote) not in normalized(requirement.quote):
             raise ModelOutputError("A requirement criterion has no valid source quote.")
         if criterion.kind in ("technology", "language") and not criterion.options:
-            raise ModelOutputError(
-                "Technology and language criteria need explicit options."
-            )
+            raise ModelOutputError("Technology and language criteria need explicit options.")
         positions = []
         for option in criterion.options:
             if not option.strip():
-                raise UnquotedOptionError(
-                    "A requirement criterion contains a blank option."
-                )
+                raise UnquotedOptionError("A requirement criterion contains a blank option.")
             position = normalized(criterion.quote).find(normalized(option))
             if position < 0:
                 raise UnquotedOptionError(
@@ -531,10 +502,7 @@ def recover_unquoted_options(
         return requirement.model_copy(update={"criteria": criteria}), []
     quote = canonical_text(requirement.quote)
     preview = quote[:77] + "..." if len(quote) > 80 else quote
-    warning = (
-        f"Job analysis for {preview!r}: discarded {len(discarded)} "
-        "unquoted option(s)"
-    )
+    warning = f"Job analysis for {preview!r}: discarded {len(discarded)} unquoted option(s)"
     if fallback is not None:
         warning += "; using one source-quoted general criterion"
     return requirement.model_copy(update={"criteria": criteria}), [warning + "."]
@@ -613,8 +581,7 @@ def source_requirement_quotes(
                             # the extraction schema correctly omits that field.
                             criterion.pop("importance", None)
                             criterion["id"] = (
-                                criterion.get("id")
-                                or f"{source_id}/criterion/{c_index}"
+                                criterion.get("id") or f"{source_id}/criterion/{c_index}"
                             )
                             criterion["quote"] = criterion.get("quote") or quote
                 resolved.append(requirement)
@@ -635,9 +602,7 @@ def source_requirement_quotes(
                 skipped.add(source_id)
             continue
         if not isinstance(requirement, dict):
-            raise ModelOutputError(
-                f"Requirement must be an object: {source_id}", response
-            )
+            raise ModelOutputError(f"Requirement must be an object: {source_id}", response)
         requirement["id"] = source_id
         requirement["quote"] = sources[source_id]
         requirement.setdefault("text", sources[source_id])
@@ -669,9 +634,7 @@ def source_option(option: str, quote: str) -> str:
     """Resolve unambiguous separator and apostrophe formatting to source text."""
 
     def key(value: str) -> str:
-        return normalized(
-            value.replace("\u2019", "'").replace("-", " ").replace("_", " ")
-        )
+        return normalized(value.replace("\u2019", "'").replace("-", " ").replace("_", " "))
 
     if normalized(option) in normalized(quote):
         return option
@@ -679,9 +642,7 @@ def source_option(option: str, quote: str) -> str:
     matches = set()
     for start in range(len(words)):
         for end in range(start, len(words)):
-            candidate = quote[words[start].start() : words[end].end()].strip(
-                "()[]{}.,;:"
-            )
+            candidate = quote[words[start].start() : words[end].end()].strip("()[]{}.,;:")
             if key(candidate) == key(option):
                 matches.add(candidate)
     return matches.pop() if len(matches) == 1 else option
@@ -795,9 +756,11 @@ def parse_job(
         "Do not invent requirements or include job titles/benefits. "
         "Return one requirement per source ID, covering atomic assessable clauses. "
         "Deduplicate requirements. "
-        "Preserve section priority: ALL bullets in required sections are required, others preferred. "
+        "Preserve section priority: ALL bullets in required sections are required, "
+        "others preferred. "
         "Extract criteria for EVERY assessable clause. "
-        "Use kind=technology for named tools/libraries, kind=language for languages, kind=general for others. "
+        "Use kind=technology for named tools/libraries, kind=language for languages, "
+        "kind=general for others. "
         "Use operator=any for 'A or B', all for 'A and B'. "
         "Keep text concise. Do not repeat requirements or criteria. "
         "Use balanced atomic criteria: each criterion represents one independently "
@@ -821,9 +784,7 @@ def parse_job(
             heading = normalized(line).rstrip(":")
             if re.fullmatch(NON_REQUIREMENT_SECTIONS, heading):
                 in_section = False
-            elif any(
-                re.fullmatch(pattern, heading) for pattern, _ in SECTION_IMPORTANCE
-            ):
+            elif any(re.fullmatch(pattern, heading) for pattern, _ in SECTION_IMPORTANCE):
                 in_section = True
             elif re.fullmatch(JOB_SECTION_HEADINGS, heading):
                 in_section = False
@@ -856,8 +817,8 @@ def parse_job(
                     instruction + feedback,
                     {"source_lines": sources},
                     json_schema=job_extraction_schema(sources),
-                    transform_response=lambda response: source_requirement_quotes(
-                        response, sources, skipped
+                    transform_response=lambda response, sources=sources, skipped=skipped: (
+                        source_requirement_quotes(response, sources, skipped)
                     ),
                     stage="job_parsing",
                     raw_response_callback=raw_response_callback,
@@ -872,8 +833,7 @@ def parse_job(
                     and normalized(quote) in sectioned_lines
                     and source_id not in skipped
                     and not any(
-                        normalized(item.quote) in normalized(quote)
-                        for item in job.requirements
+                        normalized(item.quote) in normalized(quote) for item in job.requirements
                     )
                 ]
                 if missing:
@@ -887,13 +847,13 @@ def parse_job(
                         item
                         for item in requirement.criteria
                         if not (
-                            item.kind == "general"
-                            and FUNCTION_WORDS.fullmatch(item.text.strip())
+                            item.kind == "general" and FUNCTION_WORDS.fullmatch(item.text.strip())
                         )
                     ]
                     if not criteria and requirement.criteria:
                         raise ModelOutputError(
-                            "A source line has no assessable criteria after removing function words."
+                            "A source line has no assessable criteria after removing "
+                            "function words."
                         )
                     if (
                         len(criteria) > 12
@@ -903,9 +863,7 @@ def parse_job(
                         )
                         >= 3
                     ):
-                        criteria = [
-                            item for item in criteria if item.kind != "general"
-                        ] + [
+                        criteria = [item for item in criteria if item.kind != "general"] + [
                             RequirementCriterion(
                                 id=f"{requirement.id}/general",
                                 text=requirement.quote,

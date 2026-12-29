@@ -6,6 +6,8 @@ from importlib import import_module
 
 from dotenv import load_dotenv
 
+from assistant import __version__
+
 load_dotenv()
 
 COMMANDS = {
@@ -26,6 +28,7 @@ def main(argv: list[str] | None = None) -> None:
         description="Local CV assistant: PDF in, tailored PDF out, with document chat.",
         epilog="Run job-assistant COMMAND --help for command-specific options.",
     )
+    parser.add_argument("--version", action="version", version=f"ai-job-assistant {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, (_, description) in COMMANDS.items():
         commands.add_parser(name, help=description, add_help=False)

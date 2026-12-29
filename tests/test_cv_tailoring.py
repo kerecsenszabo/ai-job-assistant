@@ -5,6 +5,7 @@ import pytest
 from langchain_core.runnables import RunnableLambda
 
 from assistant.cv_generator import CV, Experience, TailorDiagnostics, tailor_cv
+from assistant.cv_skills import select_job_skills
 from assistant.cv_tailoring import (
     CriterionMatch,
     DraftSentence,
@@ -46,7 +47,6 @@ from assistant.generic_cv import (
     get_profile,
     select_generic_evidence,
 )
-from assistant.cv_skills import select_job_skills
 
 
 @pytest.fixture
@@ -163,9 +163,7 @@ def matches():
     ]
 
 
-def draft(
-    bullet="Developed Python ETL pipelines.", summary="I build Python ETL pipelines."
-):
+def draft(bullet="Developed Python ETL pipelines.", summary="I build Python ETL pipelines."):
     return {
         "bullets": {
             "experience/0/bullets/0": {
@@ -258,9 +256,7 @@ def test_pipeline_rewrites_supported_facts_and_keeps_source_immutable(cv):
     assert report.match_percent == 75
     assert report.must_have_percent == 100
     contextual_skills = [
-        item_id
-        for item_id in report.contextual_evidence_ids
-        if item_id.startswith("skills/")
+        item_id for item_id in report.contextual_evidence_ids if item_id.startswith("skills/")
     ]
     evidence_by_id = {item.id: item for item in report.evidence}
     assert {evidence_by_id[item_id].text for item_id in contextual_skills} == {
@@ -313,9 +309,7 @@ def test_unsafe_or_uncertain_bullets_retain_original(cv, bullet, status):
     llm, _ = fake_llm(pipeline_responses(draft(bullet=bullet), review(status)))
     result, report = tailor_with_report(cv, "Python and Kubernetes", llm)
     assert result.experience[0].bullets == cv.experience[0].bullets
-    audit = next(
-        item for item in report.rewrites if item.target_id == "experience/0/bullets/1"
-    )
+    audit = next(item for item in report.rewrites if item.target_id == "experience/0/bullets/1")
     assert audit.status != "accepted"
     assert audit.exported == audit.original
     assert report.warnings
@@ -401,13 +395,10 @@ def test_invalid_review_blocks_changed_text_but_not_unchanged_originals(cv, verd
     assert result.summary == cv.summary
     assert all(item.exported == item.original for item in report.rewrites)
     assert all(
-        item.status == "unclear"
-        for item in report.rewrites
-        if item.proposed != item.original
+        item.status == "unclear" for item in report.rewrites if item.proposed != item.original
     )
     assert any(
-        item.status == "accepted" and item.reason == "Unchanged source."
-        for item in report.rewrites
+        item.status == "accepted" and item.reason == "Unchanged source." for item in report.rewrites
     )
     assert report.invalid_review_response
 
@@ -673,9 +664,7 @@ def test_source_clauses_split_pasted_icon_bullets():
 
 def test_parser_skips_benefits_only_job_without_model_calls():
     llm, calls = fake_llm([])
-    parsed = parse_job(
-        llm, "Why You'll Love Working Here\nProfessional Growth: learn new skills."
-    )
+    parsed = parse_job(llm, "Why You'll Love Working Here\nProfessional Growth: learn new skills.")
     assert parsed.requirements == []
     assert not calls
 
@@ -727,7 +716,9 @@ def test_parser_restores_wrapped_requirements_and_excludes_repeated_benefits():
 
 
 def test_parser_combines_word_by_word_criteria():
-    source = "Build robust modular scalable machine learning pipelines across global prestige brands."
+    source = (
+        "Build robust modular scalable machine learning pipelines across global prestige brands."
+    )
     verbose = {
         "requirements": {
             "source/0": {
@@ -752,9 +743,7 @@ def test_parser_retries_missing_labeled_responsibility():
         "requirements": {
             "source/0": {
                 "importance": "responsibility",
-                "criteria": [
-                    {"text": "Build Python models", "kind": "general", "options": []}
-                ],
+                "criteria": [{"text": "Build Python models", "kind": "general", "options": []}],
             }
         }
     }
@@ -783,9 +772,7 @@ def test_parser_converts_ordinary_capabilities_to_general_criteria():
         "requirements": {
             "source/0": {
                 "importance": "required",
-                "criteria": [
-                    {"text": "training", "kind": "technology", "options": ["training"]}
-                ],
+                "criteria": [{"text": "training", "kind": "technology", "options": ["training"]}],
             }
         }
     }
@@ -823,9 +810,7 @@ def test_parser_converts_ordinary_capabilities_to_general_criteria():
         ),
     ],
 )
-def test_parser_converts_paraphrased_capabilities_to_general_criteria(
-    source, option, expected
-):
+def test_parser_converts_paraphrased_capabilities_to_general_criteria(source, option, expected):
     response = {
         "requirements": {
             "source/0": {
@@ -894,9 +879,7 @@ def test_parser_uses_responsibility_instead_of_role_as_technology(option):
                 "requirements": {
                     "source/0": {
                         "importance": "responsibility",
-                        "criteria": [
-                            {"text": option, "kind": "technology", "options": [option]}
-                        ],
+                        "criteria": [{"text": option, "kind": "technology", "options": [option]}],
                     }
                 }
             }
@@ -954,9 +937,7 @@ def test_parser_recovers_unquoted_role_without_job_title_from_source():
                 "requirements": {
                     "source/0": {
                         "importance": "required",
-                        "criteria": [
-                            {"text": option, "kind": "technology", "options": [option]}
-                        ],
+                        "criteria": [{"text": option, "kind": "technology", "options": [option]}],
                     }
                 }
             }
@@ -1005,8 +986,7 @@ def test_parser_recovers_once_when_model_repeats_other_source_options():
     )
     unrelated = ["mentoring more junior engineers", "hiring data engineers"]
     unrelated += [
-        " ".join(mentoring.split()[:length])
-        for length in range(5, len(mentoring.split()) + 1)
+        " ".join(mentoring.split()[:length]) for length in range(5, len(mentoring.split()) + 1)
     ]
     response = {
         "requirements": {
@@ -1068,18 +1048,14 @@ def test_parser_does_not_repeat_existing_general_quote_during_recovery():
     assert len(parsed.warnings) == 1
 
 
-@pytest.mark.parametrize(
-    ("kind", "option"), [("technology", ""), ("language", "French")]
-)
+@pytest.mark.parametrize(("kind", "option"), [("technology", ""), ("language", "French")])
 def test_parser_recovers_invalid_option_without_claiming_explicit_match(kind, option):
     source = "Professional working proficiency in English."
     response = {
         "requirements": {
             "source/0": {
                 "importance": "required",
-                "criteria": [
-                    {"text": option or "English", "kind": kind, "options": [option]}
-                ],
+                "criteria": [{"text": option or "English", "kind": kind, "options": [option]}],
             }
         }
     }
@@ -1223,8 +1199,7 @@ def test_linkedin_semicolons_keep_distinct_requirements_and_company_text():
     sources = assessable_job_lines(description)
     assert sources == [
         "We consider ourselves a learning organization.",
-        "Thus technical mentoring and/or people management hands-on experience "
-        "is a big plus;",
+        "Thus technical mentoring and/or people management hands-on experience is a big plus;",
         "You thrive when having to solve problems & take ownership.",
         "You are fluent in English and willing to travel up to 15% of your time.",
     ]
@@ -1270,12 +1245,11 @@ def test_linkedin_semicolons_keep_distinct_requirements_and_company_text():
         "required",
     ]
     assert [
-        (criterion.kind, criterion.options)
-        for criterion in parsed.requirements[-1].criteria
+        (criterion.kind, criterion.options) for criterion in parsed.requirements[-1].criteria
     ] == [("language", ["English"]), ("general", [])]
     assert not parsed.warnings
     assert assessable_job_lines(
-        "Use Spark; Databricks for production. " "You must also mentor others."
+        "Use Spark; Databricks for production. You must also mentor others."
     ) == [
         "Use Spark; Databricks for production.",
         "You must also mentor others.",
@@ -1292,9 +1266,7 @@ def test_company_intro_preceding_explicit_description_is_not_a_requirement():
         "We are looking for an AI engineer.",
         "Work with Python.",
     ]
-    assert assessable_job_lines("About the job\nWork with Python.") == [
-        "Work with Python."
-    ]
+    assert assessable_job_lines("About the job\nWork with Python.") == ["Work with Python."]
 
 
 def test_inline_section_headings_keep_their_source_priority():
@@ -1340,18 +1312,16 @@ def test_job_chunks_preserve_source_content():
 
 def test_extraction_schema_bounds_arrays_by_source_size():
     schema = job_extraction_schema({"source/0": "Python or Amazon Web Services"})
-    requirement = schema["properties"]["requirements"]["properties"]["source/0"][
-        "anyOf"
-    ][0]
+    requirement = schema["properties"]["requirements"]["properties"]["source/0"]["anyOf"][0]
     assert requirement["properties"]["criteria"]["maxItems"] == 5
     assert "text" not in requirement["properties"]
     criteria = requirement["properties"]["criteria"]["items"]["oneOf"]
     assert criteria[0]["properties"]["options"]["maxItems"] == 0
     assert criteria[1]["properties"]["options"]["maxItems"] == 5
     long_quote = "Build " + " and ".join(f"Tool{index}" for index in range(20))
-    long_criteria = job_extraction_schema({"source/0": long_quote})["properties"][
-        "requirements"
-    ]["properties"]["source/0"]["anyOf"][0]["properties"]["criteria"]["items"]["oneOf"]
+    long_criteria = job_extraction_schema({"source/0": long_quote})["properties"]["requirements"][
+        "properties"
+    ]["source/0"]["anyOf"][0]["properties"]["criteria"]["items"]["oneOf"]
     assert long_criteria[1]["properties"]["options"]["maxItems"] == 12
     assert long_criteria[1]["properties"]["options"]["items"]["maxLength"] == 80
 
@@ -1386,9 +1356,7 @@ def test_source_option_pattern_preserves_multiword_and_punctuated_names():
         ('{"requirements": [{}]}', "requirements.0.text: Field required"),
     ],
 )
-def test_request_reports_validation_details_without_discarding_response(
-    response, detail
-):
+def test_request_reports_validation_details_without_discarding_response(response, detail):
     llm, calls = fake_llm([response])
     with pytest.raises(ModelOutputError, match="invalid ParsedJob JSON") as caught:
         request(llm, ParsedJob, "Parse the job.", {})
@@ -1444,9 +1412,7 @@ def test_invalid_match_provenance_is_rejected(cv, change):
 def test_negative_match_citations_are_inspected_not_supporting_evidence(cv):
     mapping = matches()
     mapping[1].evidence_ids = ["skills/0"]
-    result = checked_matches(
-        Matches(matches=mapping), requirements(), source_evidence(cv)
-    )
+    result = checked_matches(Matches(matches=mapping), requirements(), source_evidence(cv))
     assert result[1].evidence_ids == []
     assert result[1].inspected_evidence_ids == ["skills/0"]
     assert score_matches(requirements(), result, ScoringRubric()) == (75, 100)
@@ -1529,9 +1495,7 @@ def test_client_context_is_retained_when_anchor_is_not_relevant():
         cv.experience[0].bullets
     )
     assert [
-        item_id
-        for item_id in report.contextual_evidence_ids
-        if item_id.startswith("experience/")
+        item_id for item_id in report.contextual_evidence_ids if item_id.startswith("experience/")
     ] == [
         "experience/0/bullets/0",
         "experience/0/bullets/2",
@@ -1692,14 +1656,10 @@ def test_general_polish_preserves_structure_and_rejects_invention(cv):
     result, report = polish_with_report(cv, llm)
     assert set(cv.skills) <= set(result.skills)
     assert "Data Pipelines" in result.skills
-    data_pipelines_id = next(
-        item.id for item in report.evidence if item.text == "Data Pipelines"
-    )
+    data_pipelines_id = next(item.id for item in report.evidence if item.text == "Data Pipelines")
     assert data_pipelines_id not in report.omitted_evidence_ids
     assert result.model_copy(update={"skills": cv.skills}) == cv
-    rejected = next(
-        item for item in report.rewrites if item.target_id == selected[0].id
-    )
+    rejected = next(item for item in report.rewrites if item.target_id == selected[0].id)
     assert rejected.status == "rejected"
     assert report.warnings
     assert report.match_percent is None
@@ -1758,10 +1718,7 @@ def test_profiles_rank_the_same_evidence_for_different_targets():
     rag_id = "experience/0/bullets/0"
     classical_id = "experience/0/bullets/2"
     assert ai_report.selection_scores[rag_id] > ml_report.selection_scores[rag_id]
-    assert (
-        ml_report.selection_scores[classical_id]
-        > ai_report.selection_scores[classical_id]
-    )
+    assert ml_report.selection_scores[classical_id] > ai_report.selection_scores[classical_id]
 
 
 def test_polish_report_records_the_selected_profile():
@@ -1784,9 +1741,7 @@ def test_cv_return_api_exposes_report_through_diagnostics(cv):
 
 def test_named_terms_must_match_tokens_not_substrings():
     source = EvidenceItem(id="b", section="experience", text="Worked with Sparkling.")
-    sentence = DraftSentence(
-        id="s", target_id="b", source_ids=["b"], text="Used Spark."
-    )
+    sentence = DraftSentence(id="s", target_id="b", source_ids=["b"], text="Used Spark.")
     assert "Spark" in mechanical_rejection(sentence, [source])
 
 
@@ -1843,9 +1798,7 @@ def test_parser_preserves_source_any_of_and_production_qualifier():
 
 
 def test_lowercase_framework_names_still_form_a_single_any_of_group():
-    text = (
-        "Experience with pytorch, tensorflow, scikit-learn, or xgboost in production."
-    )
+    text = "Experience with pytorch, tensorflow, scikit-learn, or xgboost in production."
     requirement = Requirement(
         id="r",
         text=text,
@@ -1867,11 +1820,7 @@ def test_lowercase_framework_names_still_form_a_single_any_of_group():
     assert parsed.criteria[0].operator == "any"
     decision = explicit_criterion_match(
         parsed.criteria[0],
-        [
-            EvidenceItem(
-                id="s", section="experience", text="Used XGBoost in production."
-            )
-        ],
+        [EvidenceItem(id="s", section="experience", text="Used XGBoost in production.")],
     )
     assert decision.status == "direct"
 
@@ -1978,7 +1927,9 @@ def test_parser_language_options_cannot_include_communication_skills():
 
 
 def test_parser_scopes_or_to_api_alternatives_not_other_llm_capabilities():
-    text = "Experience with RAG, vector databases, and integration with OpenAI, Anthropic, or Bedrock."
+    text = (
+        "Experience with RAG, vector databases, and integration with OpenAI, Anthropic, or Bedrock."
+    )
     requirement = Requirement(
         id="r",
         text=text,
@@ -2001,15 +1952,12 @@ def test_parser_scopes_or_to_api_alternatives_not_other_llm_capabilities():
     assert ["RAG"] in groups
     assert ["OpenAI", "Anthropic", "Bedrock"] in groups
     assert any(
-        item.text == "vector databases" and item.kind == "general"
-        for item in parsed.criteria
+        item.text == "vector databases" and item.kind == "general" for item in parsed.criteria
     )
 
 
 def test_source_required_section_overrides_preferred_english_classification():
-    text = (
-        "Professional working proficiency in English with strong communication skills"
-    )
+    text = "Professional working proficiency in English with strong communication skills"
     requirement = Requirement(
         id="r",
         text=text,
@@ -2055,9 +2003,7 @@ def test_preferred_section_remains_preferred():
 
 def test_production_alternatives_satisfied_without_other_frameworks(cv):
     requirement = framework_requirement()
-    cv.experience[0].bullets.append(
-        "Work with scikit-learn and XGBoost models in production."
-    )
+    cv.experience[0].bullets.append("Work with scikit-learn and XGBoost models in production.")
     evidence = source_evidence(cv)
     proposed = criterion_match(requirement, "partial", ["experience/0/bullets/2"])
     corrected = enforce_match_rules([requirement], [proposed], evidence)[0]
@@ -2079,9 +2025,7 @@ def test_production_alternatives_satisfied_without_other_frameworks(cv):
         ("Worked with XGBoost in production.", "experience", "direct"),
     ],
 )
-def test_framework_direct_match_requires_named_production_evidence(
-    text, section, expected
-):
+def test_framework_direct_match_requires_named_production_evidence(text, section, expected):
     requirement = framework_requirement()
     match = explicit_criterion_match(
         requirement.criteria[0],
@@ -2117,9 +2061,7 @@ def test_all_of_options_do_not_receive_direct_credit_from_one_tool():
 
 
 def language_requirement():
-    text = (
-        "Professional working proficiency in English with strong communication skills"
-    )
+    text = "Professional working proficiency in English with strong communication skills"
     return Requirement(
         id="requirement/0",
         text=text,
@@ -2187,13 +2129,9 @@ def test_language_proficiency_requires_explicit_evidence(text, status):
 
 def test_explicit_framework_matches_need_no_model_calls(cv):
     requirement = framework_requirement()
-    cv.experience[0].bullets.append(
-        "Work with scikit-learn and XGBoost models in production."
-    )
+    cv.experience[0].bullets.append("Work with scikit-learn and XGBoost models in production.")
     llm, calls = fake_llm([])
-    reviewed = match_job(
-        llm, ParsedJob(requirements=[requirement]), source_evidence(cv)
-    )
+    reviewed = match_job(llm, ParsedJob(requirements=[requirement]), source_evidence(cv))
     assert reviewed[0].status == "direct"
     assert calls == []
 
@@ -2244,18 +2182,12 @@ def test_unresolved_semantic_criteria_use_compact_batches(cv):
     assert len(calls) == 4
     sent = json.loads(calls[0][0].messages[-1].content)
     assert len(sent["evidence"]) < len(source_evidence(cv))
-    assert all(
-        item["kind"] == "general"
-        for req in items
-        for item in req.model_dump()["criteria"]
-    )
+    assert all(item["kind"] == "general" for req in items for item in req.model_dump()["criteria"])
 
 
 def test_semantic_review_does_not_receive_explicit_technology_criteria(cv):
     requirement = framework_requirement()
-    cv.experience[0].bullets.append(
-        "Work with scikit-learn and XGBoost models in production."
-    )
+    cv.experience[0].bullets.append("Work with scikit-learn and XGBoost models in production.")
     requirement.criteria.append(
         RequirementCriterion(
             id="communication",
@@ -2277,9 +2209,7 @@ def test_semantic_review_does_not_receive_explicit_technology_criteria(cv):
             {"decisions": {"communication": decision}},
         ]
     )
-    reviewed = match_job(
-        llm, ParsedJob(requirements=[requirement]), source_evidence(cv)
-    )
+    reviewed = match_job(llm, ParsedJob(requirements=[requirement]), source_evidence(cv))
     assert len(calls) == 2
     assert reviewed[0].criteria_matches[0].status == "direct"
     assert reviewed[0].status == "partial"
@@ -2297,17 +2227,12 @@ def test_releases_do_not_establish_ci_cd_and_debugging(cv):
         importance="required",
         criteria=[RequirementCriterion(id="c", text=text, quote=text)],
     )
-    cv.experience[0].bullets = [
-        "Reviewed pull requests and coordinated monthly releases."
-    ]
+    cv.experience[0].bullets = ["Reviewed pull requests and coordinated monthly releases."]
     proposed = criterion_match(requirement, "direct", ["experience/0/bullets/0"])
     result = enforce_match_rules([requirement], [proposed], source_evidence(cv))[0]
     assert result.status == "partial"
     cv.experience[0].bullets = ["Implemented CI/CD and debugged production services."]
-    assert (
-        enforce_match_rules([requirement], [proposed], source_evidence(cv))[0].status
-        == "direct"
-    )
+    assert enforce_match_rules([requirement], [proposed], source_evidence(cv))[0].status == "direct"
 
 
 def test_short_transport_aliases_are_expanded_in_audit_explanations():
@@ -2323,9 +2248,7 @@ def test_short_transport_aliases_are_expanded_in_audit_explanations():
         }
     )
     restored = json.loads(
-        unkey_semantic_decisions(
-            response, {"c0": "requirement/0/criterion/0"}, {"e0": "skills/0"}
-        )
+        unkey_semantic_decisions(response, {"c0": "requirement/0/criterion/0"}, {"e0": "skills/0"})
     )
     decision = restored["decisions"][0]
     assert decision["criterion_id"] == "requirement/0/criterion/0"
@@ -2335,9 +2258,7 @@ def test_short_transport_aliases_are_expanded_in_audit_explanations():
 
 def test_named_skills_are_kept_when_production_proof_cites_only_work_bullets(cv):
     cv.skills.extend(["scikit-learn", "XGBoost"])
-    cv.experience[0].bullets.append(
-        "Work with scikit-learn and XGBoost models in production."
-    )
+    cv.experience[0].bullets.append("Work with scikit-learn and XGBoost models in production.")
     requirement = framework_requirement()
     proposed = criterion_match(requirement, "direct", ["experience/0/bullets/2"])
     report = TailoringReport(

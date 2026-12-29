@@ -40,9 +40,7 @@ def mechanical_rejection(sentence: DraftSentence, sources: list[EvidenceItem]) -
     source = "\n".join(item.text + "\n" + item.context for item in sources)
     new_numbers = set(NUMBERS.findall(sentence.text)) - set(NUMBERS.findall(source))
     if new_numbers:
-        return "New numerical claims absent from cited evidence: " + ", ".join(
-            sorted(new_numbers)
-        )
+        return "New numerical claims absent from cited evidence: " + ", ".join(sorted(new_numbers))
     terms = [
         term
         for term in unsupported_terms(sentence.text, source)
@@ -139,9 +137,7 @@ def _compact_targeted_summary(
     return selected
 
 
-def rewrite_schema(
-    targets: list[EvidenceItem], summary_ids: list[str], summary: bool
-) -> dict:
+def rewrite_schema(targets: list[EvidenceItem], summary_ids: list[str], summary: bool) -> dict:
     text = {"type": "string", "minLength": 1}
     bullets = {}
     for target in targets:
@@ -277,9 +273,7 @@ def rewrite(
     targets = [item for item in selected if item.section == "experience"]
     summary_evidence = list(selected)
     if description is None:
-        summary_evidence += [
-            item for item in report.evidence if item.section == "summary"
-        ]
+        summary_evidence += [item for item in report.evidence if item.section == "summary"]
     data = {
         "job_description": description,
         "target_context": target_context,
@@ -298,9 +292,7 @@ def rewrite(
     summaries: list[DraftSentence] = []
     summary_invalid = False
 
-    def record_audit(
-        target: str, sources: list[str], proposed: str, status: str, reason: str
-    ):
+    def record_audit(target: str, sources: list[str], proposed: str, status: str, reason: str):
         original = cv.summary if target == "summary" else originals[target].text
         entry = RewriteAudit(
             target_id=target,
@@ -433,9 +425,7 @@ def rewrite(
                 ),
                 data,
                 json_schema=draft_schema,
-                transform_response=lambda response: capture_rewrite_response(
-                    raw_draft, response
-                ),
+                transform_response=lambda response: capture_rewrite_response(raw_draft, response),
                 stage="rewriting",
                 retries=retries,
             )
@@ -444,9 +434,7 @@ def rewrite(
                 final_draft.summary_sentences = batch_draft.summary_sentences
             draft = final_draft
         except ModelOutputError as exc:
-            report.invalid_rewrite_response = (
-                raw_draft[-1] if raw_draft else exc.response
-            )
+            report.invalid_rewrite_response = raw_draft[-1] if raw_draft else exc.response
             problems.append(f"Invalid rewrite response: {exc}")
             for item in targets:
                 record_audit(item.id, [item.id], "", "unclear", problems[-1])
@@ -505,16 +493,10 @@ def rewrite(
             summary_invalid = True
             problems.append("The proposed summary exceeds six sentences.")
 
-        for target in [item.id for item in targets] + (
-            ["summary"] if "summary" in grouped else []
-        ):
+        for target in [item.id for item in targets] + (["summary"] if "summary" in grouped else []):
             values = grouped.get(target, [])
             if target != "summary" and len(values) != 1:
-                reason = (
-                    "Missing bullet target."
-                    if not values
-                    else "Duplicate bullet target."
-                )
+                reason = "Missing bullet target." if not values else "Duplicate bullet target."
                 problems.append(f"{target}: {reason}")
                 record_audit(target, [target], "", "unclear", reason)
                 continue
@@ -525,19 +507,12 @@ def rewrite(
                     if id_counts[sentence.id] != 1:
                         raise ValueError("Duplicate sentence ID.")
                     if target == "summary":
-                        if (
-                            not rewrite_summary
-                            or not set(sentence.source_ids) <= summary_sources
-                        ):
-                            raise ValueError(
-                                "Summary cites evidence outside its allowed sources."
-                            )
+                        if not rewrite_summary or not set(sentence.source_ids) <= summary_sources:
+                            raise ValueError("Summary cites evidence outside its allowed sources.")
                         if len(set(sentence.source_ids)) != len(sentence.source_ids):
                             raise ValueError("Duplicate summary source IDs.")
                     elif sentence.source_ids != [target]:
-                        raise ValueError(
-                            "Bullet rewrite must cite only its original bullet."
-                        )
+                        raise ValueError("Bullet rewrite must cite only its original bullet.")
                 except (ValidationError, ValueError) as exc:
                     reason = f"Invalid target entry: {exc}"
                     problems.append(f"{target}: {reason}")
@@ -614,11 +589,7 @@ def rewrite(
                     summary_rejection,
                 )
             summaries.clear()
-            candidates = [
-                candidate
-                for candidate in candidates
-                if candidate.target_id != "summary"
-            ]
+            candidates = [candidate for candidate in candidates if candidate.target_id != "summary"]
 
     verdicts: dict[str, SentenceVerdict] = {}
     if candidates:
@@ -654,9 +625,7 @@ def rewrite(
                 "without reading them. Explain the verdict.",
                 {"entries": review_data},
                 json_schema=rewrite_review_schema([item.id for item in candidates]),
-                transform_response=lambda response: capture_rewrite_response(
-                    raw_review, response
-                ),
+                transform_response=lambda response: capture_rewrite_response(raw_review, response),
                 stage="rewrite_review",
                 retries=retries,
             )
@@ -681,9 +650,7 @@ def rewrite(
                 if isinstance(entry, dict) and isinstance(entry.get("id"), str):
                     grouped_verdicts.setdefault(entry["id"], []).append(entry)
                 else:
-                    problems.append(
-                        "Malformed review verdict without an identifiable ID."
-                    )
+                    problems.append("Malformed review verdict without an identifiable ID.")
             for sentence in candidates:
                 values = grouped_verdicts.get(sentence.id, [])
                 try:
@@ -710,9 +677,7 @@ def rewrite(
                     raw_review[-1] if raw_review else review.model_dump_json()
                 )
         except ModelOutputError as exc:
-            report.invalid_review_response = (
-                raw_review[-1] if raw_review else exc.response
-            )
+            report.invalid_review_response = raw_review[-1] if raw_review else exc.response
             problems.append(f"Rewrite review failed: {exc}")
             verdicts = {
                 item.id: SentenceVerdict(id=item.id, status="unclear", reason=str(exc))
@@ -738,15 +703,10 @@ def rewrite(
     accepted_summary_sentences = [
         sentence
         for sentence in summaries
-        if verdicts.get(sentence.id) is not None
-        and verdicts[sentence.id].status == "supported"
+        if verdicts.get(sentence.id) is not None and verdicts[sentence.id].status == "supported"
     ]
-    accepted_summary_sentences = _compact_targeted_summary(
-        accepted_summary_sentences
-    )
-    accepted_summary_texts = {
-        sentence.text for sentence in accepted_summary_sentences
-    }
+    accepted_summary_sentences = _compact_targeted_summary(accepted_summary_sentences)
+    accepted_summary_texts = {sentence.text for sentence in accepted_summary_sentences}
     for audit in audits:
         if audit.target_id != "summary" or audit.status != "accepted":
             continue
@@ -782,9 +742,7 @@ def rewrite(
         )
     )
     output_bullets = {
-        entry.target_id: entry.exported
-        for entry in audits
-        if entry.target_id != "summary"
+        entry.target_id: entry.exported for entry in audits if entry.target_id != "summary"
     }
     summary = (
         " ".join(item.text for item in accepted_summary_sentences)
@@ -800,7 +758,9 @@ def rewrite(
                 audit.exported = cv.summary
                 if audit.status == "accepted":
                     audit.status = "unclear"
-                    audit.reason = "Source summary kept because another summary sentence failed review."
+                    audit.reason = (
+                        "Source summary kept because another summary sentence failed review."
+                    )
         if not any(entry.target_id == "summary" for entry in audits):
             record_audit(
                 "summary",

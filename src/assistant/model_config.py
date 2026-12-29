@@ -79,9 +79,7 @@ CLOUD_MODELS = (
 def default_model(provider: str) -> str:
     """Return the configured or built-in default for *provider*."""
     if provider not in DEFAULT_MODELS:
-        raise ValueError(
-            f"Unknown provider {provider!r}. Choose one of: {', '.join(PROVIDERS)}."
-        )
+        raise ValueError(f"Unknown provider {provider!r}. Choose one of: {', '.join(PROVIDERS)}.")
     configured = os.environ.get(DEFAULT_MODEL_ENVS[provider], "").strip()
     return configured or DEFAULT_MODELS[provider]
 
@@ -94,9 +92,7 @@ def selected_provider(requested: str | None = None, *, cloud: bool = False) -> s
     provider = (provider or os.environ.get(PROVIDER_ENV, "")).strip().lower()
     provider = provider or "cloud"
     if provider not in PROVIDERS:
-        raise ValueError(
-            f"Unknown model provider {provider!r}. Choose local or cloud."
-        )
+        raise ValueError(f"Unknown model provider {provider!r}. Choose local or cloud.")
     return provider
 
 
@@ -165,8 +161,7 @@ def configuration_payload(provider: str) -> dict:
             "cloud": default_model("cloud"),
         },
         "options": {
-            name: [asdict(option) for option in _provider_models(name)]
-            for name in PROVIDERS
+            name: [asdict(option) for option in _provider_models(name)] for name in PROVIDERS
         },
         "environment": {
             "provider": PROVIDER_ENV,

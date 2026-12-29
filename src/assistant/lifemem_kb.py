@@ -51,9 +51,7 @@ def _run(arguments: list[str], *, timeout: int = 30) -> dict:
 
 def search(question: str, top_k: int = 5) -> list[str]:
     """Return page-cited snippets from Lifemem, obeying its exposure policy."""
-    payload = _run(
-        ["kb", "search", question, "--limit", str(max(1, min(top_k, 20))), "--json"]
-    )
+    payload = _run(["kb", "search", question, "--limit", str(max(1, min(top_k, 20))), "--json"])
     hits = payload.get("hits", [])
     if not isinstance(hits, list):
         return []

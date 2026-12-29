@@ -48,9 +48,7 @@ def test_environment_can_set_provider_and_separate_model_defaults(monkeypatch):
     provider, selected, args = resolve()
     assert (provider, selected, args.cloud) == ("cloud", "cloud-alt:cloud", True)
 
-    provider, selected, args = resolve(
-        "--provider", "local", model="explicit:1b"
-    )
+    provider, selected, args = resolve("--provider", "local", model="explicit:1b")
     assert (provider, selected, args.cloud) == ("local", "explicit:1b", False)
 
 
@@ -81,9 +79,7 @@ def test_benchmark_uses_the_shared_provider_selection(monkeypatch):
     )
 
 
-def test_models_command_prints_machine_readable_configuration(
-    monkeypatch, capsys
-):
+def test_models_command_prints_machine_readable_configuration(monkeypatch, capsys):
     monkeypatch.delenv(model_config.PROVIDER_ENV, raising=False)
     monkeypatch.delenv(model_config.CLOUD_MODEL_ENV, raising=False)
     model_config.main(["--provider", "cloud", "--json"])
@@ -101,9 +97,7 @@ def test_models_command_prints_machine_readable_configuration(
     assert payload["options"]["cloud"][0]["name"] == payload["selected"]["model"]
 
 
-def test_models_command_lists_both_choices_without_exposing_the_key(
-    monkeypatch, capsys
-):
+def test_models_command_lists_both_choices_without_exposing_the_key(monkeypatch, capsys):
     monkeypatch.delenv(model_config.PROVIDER_ENV, raising=False)
     monkeypatch.setenv("OLLAMA_API_KEY", "do-not-print-this")
     model_config.main([])

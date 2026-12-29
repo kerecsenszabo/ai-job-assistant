@@ -66,9 +66,7 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (AI_PROFILE, GENERIC_PROFILE),
         8.5,
     ),
-    SkillDefinition(
-        "MCP", ("mcp", "model context protocol"), (AI_PROFILE, GENERIC_PROFILE), 9.5
-    ),
+    SkillDefinition("MCP", ("mcp", "model context protocol"), (AI_PROFILE, GENERIC_PROFILE), 9.5),
     SkillDefinition(
         "RAG",
         ("rag", "retrieval augmented generation", "retrieval-augmented generation"),
@@ -89,21 +87,15 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (AI_PROFILE, GENERIC_PROFILE),
         8.5,
     ),
-    SkillDefinition(
-        "Embeddings", ("embedding", "embeddings"), (AI_PROFILE, GENERIC_PROFILE), 8.0
-    ),
-    SkillDefinition(
-        "Semantic Search", ("semantic search",), (AI_PROFILE, GENERIC_PROFILE), 7.5
-    ),
+    SkillDefinition("Embeddings", ("embedding", "embeddings"), (AI_PROFILE, GENERIC_PROFILE), 8.0),
+    SkillDefinition("Semantic Search", ("semantic search",), (AI_PROFILE, GENERIC_PROFILE), 7.5),
     SkillDefinition(
         "Reranking",
         ("reranking", "re-ranking", "re ranking"),
         (AI_PROFILE, GENERIC_PROFILE),
         7.5,
     ),
-    SkillDefinition(
-        "LLMs", ("llm", "large language model"), (AI_PROFILE, GENERIC_PROFILE), 9.0
-    ),
+    SkillDefinition("LLMs", ("llm", "large language model"), (AI_PROFILE, GENERIC_PROFILE), 9.0),
     SkillDefinition(
         "Generative AI",
         ("generative ai", "genai", "gen ai"),
@@ -122,18 +114,14 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (AI_PROFILE, GENERIC_PROFILE),
         8.0,
     ),
-    SkillDefinition(
-        "Guardrails", ("guardrail", "guardrails"), (AI_PROFILE, GENERIC_PROFILE), 7.5
-    ),
+    SkillDefinition("Guardrails", ("guardrail", "guardrails"), (AI_PROFILE, GENERIC_PROFILE), 7.5),
     SkillDefinition(
         "LLM Observability",
         ("llm observability", "model usage monitoring"),
         (AI_PROFILE, GENERIC_PROFILE),
         7.5,
     ),
-    SkillDefinition(
-        "LangChain", ("langchain", "lang chain"), (AI_PROFILE, GENERIC_PROFILE), 7.5
-    ),
+    SkillDefinition("LangChain", ("langchain", "lang chain"), (AI_PROFILE, GENERIC_PROFILE), 7.5),
     SkillDefinition(
         "LlamaIndex", ("llamaindex", "llama index"), (AI_PROFILE, GENERIC_PROFILE), 7.5
     ),
@@ -196,9 +184,7 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (ML_PROFILE, GENERIC_PROFILE),
         8.0,
     ),
-    SkillDefinition(
-        "Batch Inference", ("batch inference",), (ML_PROFILE, GENERIC_PROFILE), 7.5
-    ),
+    SkillDefinition("Batch Inference", ("batch inference",), (ML_PROFILE, GENERIC_PROFILE), 7.5),
     SkillDefinition(
         "Real-Time Inference",
         ("real-time inference", "realtime inference", "online inference"),
@@ -237,9 +223,7 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         7.0,
     ),
     SkillDefinition("PySpark", ("pyspark",), (ML_PROFILE, GENERIC_PROFILE), 6.5),
-    SkillDefinition(
-        "Apache Spark", ("apache spark", "spark"), (ML_PROFILE, GENERIC_PROFILE), 6.5
-    ),
+    SkillDefinition("Apache Spark", ("apache spark", "spark"), (ML_PROFILE, GENERIC_PROFILE), 6.5),
     SkillDefinition("Databricks", ("databricks",), (ML_PROFILE, GENERIC_PROFILE), 6.0),
     SkillDefinition(
         "Apache Airflow",
@@ -247,18 +231,14 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (ML_PROFILE, GENERIC_PROFILE),
         6.0,
     ),
-    SkillDefinition(
-        "dbt", ("dbt", "data build tool"), (ML_PROFILE, GENERIC_PROFILE), 5.5
-    ),
+    SkillDefinition("dbt", ("dbt", "data build tool"), (ML_PROFILE, GENERIC_PROFILE), 5.5),
     SkillDefinition(
         "Data Quality",
         ("data quality", "data validation"),
         (ML_PROFILE, GENERIC_PROFILE),
         6.0,
     ),
-    SkillDefinition(
-        "Classification", ("classification",), (ML_PROFILE, GENERIC_PROFILE), 5.5
-    ),
+    SkillDefinition("Classification", ("classification",), (ML_PROFILE, GENERIC_PROFILE), 5.5),
     SkillDefinition("Regression", ("regression",), (ML_PROFILE, GENERIC_PROFILE), 5.5),
     SkillDefinition(
         "Time Series Forecasting", ("time series",), (ML_PROFILE, GENERIC_PROFILE), 6.0
@@ -270,9 +250,7 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         7.0,
     ),
     SkillDefinition("Docker", ("docker",), (ML_PROFILE, GENERIC_PROFILE), 4.5),
-    SkillDefinition(
-        "Kubernetes", ("kubernetes", "k8s"), (ML_PROFILE, GENERIC_PROFILE), 4.5
-    ),
+    SkillDefinition("Kubernetes", ("kubernetes", "k8s"), (ML_PROFILE, GENERIC_PROFILE), 4.5),
     SkillDefinition(
         "CI/CD",
         (
@@ -290,12 +268,8 @@ SKILL_LIBRARY: tuple[SkillDefinition, ...] = (
         (ML_PROFILE, GENERIC_PROFILE),
         5.0,
     ),
-    SkillDefinition(
-        "Git", ("git", "version control"), (ML_PROFILE, GENERIC_PROFILE), 2.0
-    ),
-    SkillDefinition(
-        "Python", ("python",), (AI_PROFILE, ML_PROFILE, GENERIC_PROFILE), 5.0
-    ),
+    SkillDefinition("Git", ("git", "version control"), (ML_PROFILE, GENERIC_PROFILE), 2.0),
+    SkillDefinition("Python", ("python",), (AI_PROFILE, ML_PROFILE, GENERIC_PROFILE), 5.0),
     SkillDefinition("SQL", ("sql",), (AI_PROFILE, ML_PROFILE, GENERIC_PROFILE), 4.5),
 )
 
@@ -359,17 +333,11 @@ def _definitions_for_label(label: str) -> list[SkillDefinition]:
     return [item for item in SKILL_LIBRARY if _definition_matches_text(item, label)]
 
 
-def _source_skill_exists(
-    definition: SkillDefinition, source_skills: list[EvidenceItem]
-) -> bool:
-    return any(
-        _definition_matches_text(definition, item.text) for item in source_skills
-    )
+def _source_skill_exists(definition: SkillDefinition, source_skills: list[EvidenceItem]) -> bool:
+    return any(_definition_matches_text(definition, item.text) for item in source_skills)
 
 
-def _supporting_ids(
-    definition: SkillDefinition, evidence: list[EvidenceItem]
-) -> list[str]:
+def _supporting_ids(definition: SkillDefinition, evidence: list[EvidenceItem]) -> list[str]:
     result = []
     for item in evidence:
         if (
@@ -419,9 +387,7 @@ def _jd_metadata(
     matches = {match.requirement_id: match for match in report.matches}
     labels = [candidate.item.text]
     labels.extend(
-        alias
-        for item in _definitions_for_label(candidate.item.text)
-        for alias in item.aliases
+        alias for item in _definitions_for_label(candidate.item.text) for alias in item.aliases
     )
     score = 0.0
     mentioned = False
@@ -434,7 +400,9 @@ def _jd_metadata(
         credit = (
             1.0
             if match is not None and match.status == "direct"
-            else 0.75 if match is not None and match.status == "partial" else 0.6
+            else 0.75
+            if match is not None and match.status == "partial"
+            else 0.6
         )
         score += report.rubric.weight(requirement) * credit
     return round(score, 3), mentioned
@@ -468,11 +436,7 @@ def _candidates(
         seen_labels.add(key)
         profile_score = round(
             _skill_term_score(item.text, weights)
-            + (
-                1.0
-                if selected_text and _contains_phrase(selected_text, item.text)
-                else 0.0
-            ),
+            + (1.0 if selected_text and _contains_phrase(selected_text, item.text) else 0.0),
             3,
         )
         candidate = SkillCandidate(
@@ -591,9 +555,7 @@ def _finish(
     return SkillSelection(
         items=[candidate.item for candidate in selected],
         contextual_ids=[
-            candidate.item.id
-            for candidate in selected
-            if candidate.item.id in contextual
+            candidate.item.id for candidate in selected if candidate.item.id in contextual
         ],
         scores={candidate.item.id: candidate.score for candidate in selected},
     )

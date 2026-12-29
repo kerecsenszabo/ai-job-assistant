@@ -121,9 +121,7 @@ def test_full_inputs_invalidate_cache(inputs, monkeypatch, change):
             )
         ]
     elif change == "evidence":
-        args["evidence"] = [
-            args["evidence"][0].model_copy(update={"context": "Changed"})
-        ]
+        args["evidence"] = [args["evidence"][0].model_copy(update={"context": "Changed"})]
     elif change == "model":
         args["model_identity"] = "fake-v2"
     elif change == "rubric":
@@ -224,9 +222,7 @@ def test_no_cache_needs_no_identity_and_always_computes(inputs, refresh):
     assert not directory.exists()
 
 
-@pytest.mark.parametrize(
-    "failure", [RuntimeError("service unavailable"), ValueError("bad output")]
-)
+@pytest.mark.parametrize("failure", [RuntimeError("service unavailable"), ValueError("bad output")])
 def test_failures_are_not_swallowed_or_written(inputs, failure):
     args, matcher = inputs
     matcher.side_effect = failure
@@ -271,9 +267,7 @@ def test_envelope_contains_no_full_source_documents(inputs):
     assert "evidence" not in record
 
 
-@pytest.mark.parametrize(
-    "kind, option", [("technology", "Kubernetes"), ("language", "German")]
-)
+@pytest.mark.parametrize("kind, option", [("technology", "Kubernetes"), ("language", "German")])
 def test_cached_positive_missing_explicit_criterion_is_rejected(inputs, kind, option):
     args, matcher = inputs
     args["job"].requirements[0].criteria = [
@@ -341,9 +335,7 @@ def test_explicit_match_hit_preserves_original_rule_adjustments(inputs):
     matcher.assert_called_once()
 
 
-def test_shared_atomic_writer_preserves_old_record_and_cleans_own_file(
-    inputs, monkeypatch
-):
+def test_shared_atomic_writer_preserves_old_record_and_cleans_own_file(inputs, monkeypatch):
     args, matcher = inputs
     _, fingerprint, _ = get_cached_matches(**args)
     path = args["cache_dir"] / f"{fingerprint}.json"

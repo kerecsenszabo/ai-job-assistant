@@ -63,9 +63,7 @@ def connect(path: Path) -> sqlite3.Connection:
     """Open the benchmark database and ensure its schema exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
-    existing = {
-        row[1] for row in connection.execute("PRAGMA table_info(benchmark_results)")
-    }
+    existing = {row[1] for row in connection.execute("PRAGMA table_info(benchmark_results)")}
     if existing and existing != set(BenchmarkResult.__dataclass_fields__):
         connection.close()
         raise ValueError(
@@ -277,9 +275,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
     names_seen = [job.name for job in args.jobs]
     duplicates = sorted({name for name in names_seen if names_seen.count(name) > 1})
     if duplicates:
-        raise SystemExit(
-            f"Job descriptions given more than once: {', '.join(duplicates)}"
-        )
+        raise SystemExit(f"Job descriptions given more than once: {', '.join(duplicates)}")
     suite_models = [model for model, _, _ in MODEL_SUITE]
     cloud = getattr(args, "cloud", False)
     if cloud and args.models is None:
@@ -344,9 +340,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
     if args.cv.suffix.lower() == ".pdf":
         source_path = args.database.parent / f"{run_id}.source.json"
         source_path.write_text(cv.model_dump_json(indent=2), encoding="utf-8")
-        print(
-            f"PDF imported once for all models; review extracted facts in {source_path}."
-        )
+        print(f"PDF imported once for all models; review extracted facts in {source_path}.")
         if not cloud:
             unload_model(models[0])
     total = len(models) * len(args.jobs) * args.repeat
@@ -434,8 +428,8 @@ def print_report(
     )
     print(f"\nBenchmark run: {run_id}")
     print(
-        "model                         pass      avg s   match  must-have  rewrites A/R/U  reports  "
-        "calls  match s  rewrite s  cached"
+        "model                         pass      avg s   match  must-have  "
+        "rewrites A/R/U  reports  calls  match s  rewrite s  cached"
     )
     print("-" * 140)
     for (
@@ -457,9 +451,7 @@ def print_report(
         duration = f"{seconds:.1f}" if seconds is not None else "-"
         match_text = f"{match:.1f}%" if match is not None else "-"
         must_have_text = f"{must_have:.1f}%" if must_have is not None else "-"
-        rewrite_text = (
-            f"{accepted}/{rejected}/{unclear}" if accepted is not None else "-"
-        )
+        rewrite_text = f"{accepted}/{rejected}/{unclear}" if accepted is not None else "-"
         calls_text = f"{calls:.1f}" if calls is not None else "-"
         matching_text = f"{matching:.1f}" if matching is not None else "-"
         rewriting_text = f"{rewriting:.1f}" if rewriting is not None else "-"
@@ -514,9 +506,7 @@ def list_models(*, cloud: bool = False) -> None:
     print(f"{'model':<44} {'download':<9} {'tier':<10} installed")
     print("-" * 74)
     for model, size, tier in MODEL_SUITE:
-        print(
-            f"{model:<44} {size:<9} {tier:<10} {'yes' if model in available else 'no'}"
-        )
+        print(f"{model:<44} {size:<9} {tier:<10} {'yes' if model in available else 'no'}")
     print(
         "\nDownload sizes are not runtime RAM. This shortlist targets 8 GB total RAM;\n"
         f"{CONTEXT_TOKENS:,}-token context, runtime buffers and the OS need additional memory.\n"
@@ -546,9 +536,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=configured_cv_path(),
         help="Source CV PDF or JSON (defaults to JOB_ASSISTANT_CV_PATH)",
     )
-    run_parser.add_argument(
-        "--jobs", type=Path, nargs="+", required=True, help="Job TXT/PDF files"
-    )
+    run_parser.add_argument("--jobs", type=Path, nargs="+", required=True, help="Job TXT/PDF files")
     run_parser.add_argument("--models", nargs="+")
     add_provider_arguments(run_parser, cloud_help="run models through Ollama Cloud")
     run_parser.add_argument(
@@ -576,9 +564,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     report_parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     report_parser.set_defaults(
-        handler=lambda args: print_report(
-            connect(args.database), args.run_id, details=args.details
-        )
+        handler=lambda args: print_report(connect(args.database), args.run_id, details=args.details)
     )
     args = parser.parse_args(argv)
     if args.command == "run" and args.cv is None:

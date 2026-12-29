@@ -1,5 +1,7 @@
 """Evidence-first job matching and conservative, audited CV rewriting."""
 
+# ruff: noqa: F401 - this module intentionally re-exports the tailoring public API
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,7 +10,29 @@ from typing import TYPE_CHECKING
 from langchain_core.runnables import Runnable
 
 from assistant.cv_generator import CV, TailorDiagnostics
-from assistant.performance import measure_run, measure_stage
+from assistant.cv_matching import (
+    checked_matches,
+    enforce_match_rules,
+    explicit_criterion_match,
+    guard_semantic_decision,
+    language_proficiency_supported,
+    match_job,
+    mentions,
+    retrieval_terms,
+    retrieve_evidence,
+    score_matches,
+    select_evidence,
+    semantic_decisions,
+    unkey_semantic_decisions,
+)
+from assistant.cv_rewriting import (
+    capture_rewrite_response,
+    mechanical_rejection,
+    rewrite,
+    rewrite_review_schema,
+    rewrite_schema,
+    summary_voice_rejection,
+)
 from assistant.cv_tailoring_core import (
     CriterionMatch,
     Draft,
@@ -33,21 +57,6 @@ from assistant.cv_tailoring_core import (
     request,
     source_evidence,
 )
-from assistant.cv_matching import (
-    checked_matches,
-    enforce_match_rules,
-    explicit_criterion_match,
-    guard_semantic_decision,
-    language_proficiency_supported,
-    match_job,
-    mentions,
-    retrieval_terms,
-    retrieve_evidence,
-    score_matches,
-    select_evidence,
-    semantic_decisions,
-    unkey_semantic_decisions,
-)
 from assistant.job_parsing import (
     assessable_job_lines,
     collapse_repeated_heading,
@@ -66,14 +75,7 @@ from assistant.job_parsing import (
     source_requirement_quotes,
     split_criterion,
 )
-from assistant.cv_rewriting import (
-    capture_rewrite_response,
-    mechanical_rejection,
-    rewrite,
-    rewrite_review_schema,
-    rewrite_schema,
-    summary_voice_rejection,
-)
+from assistant.performance import measure_run, measure_stage
 
 if TYPE_CHECKING:
     from assistant.generic_cv import GenericMLProfile
@@ -150,9 +152,7 @@ def _tailor_with_report(
     report.critical_gap_ids = [item.id for item in critical_gaps]
     if critical_gaps:
         shown = critical_gaps[:5]
-        details = "; ".join(
-            f"{item.id}: {' '.join(item.text.split())[:140]}" for item in shown
-        )
+        details = "; ".join(f"{item.id}: {' '.join(item.text.split())[:140]}" for item in shown)
         remaining = len(critical_gaps) - len(shown)
         suffix = f"; and {remaining} more" if remaining else ""
         report.warnings.append(
@@ -162,7 +162,7 @@ def _tailor_with_report(
         )
     report.unresolved_eligibility_ids = [
         match.requirement_id
-        for requirement, match in zip(job.requirements, matches)
+        for requirement, match in zip(job.requirements, matches, strict=False)
         if requirement.importance == "eligibility" and match.status != "direct"
     ]
     report.warnings.extend(
@@ -172,13 +172,9 @@ def _tailor_with_report(
         if match.status == "not_evidenced" and match.inspected_evidence_ids
     )
     if not job.requirements:
-        report.warnings.append(
-            "Insufficient information: no assessable job requirements."
-        )
+        report.warnings.append("Insufficient information: no assessable job requirements.")
         report.selected_evidence_ids = [
-            item.id
-            for item in evidence
-            if item.section in ("skills", "experience")
+            item.id for item in evidence if item.section in ("skills", "experience")
         ]
         return cv.model_copy(deep=True), report
     with measure_stage("selection"):

@@ -44,9 +44,7 @@ def parser(monkeypatch):
 
 def test_cache_hit_skips_parser_and_preserves_full_job(tmp_path, parser):
     llm = object()
-    parsed, fingerprint, cached = get_parsed_job(
-        "  Python required\n", llm, cache_dir=tmp_path
-    )
+    parsed, fingerprint, cached = get_parsed_job("  Python required\n", llm, cache_dir=tmp_path)
     assert not cached
     assert fingerprint == hashlib.sha256(b"Python required").hexdigest()
     reused, reused_fingerprint, cached = get_parsed_job(
@@ -84,12 +82,8 @@ def test_recovery_warnings_survive_job_cache(tmp_path, monkeypatch):
 
 
 def test_changed_description_gets_its_own_analysis(tmp_path, parser):
-    first, first_hash, _ = get_parsed_job(
-        "Python required", object(), cache_dir=tmp_path
-    )
-    second, second_hash, cached = get_parsed_job(
-        "Python preferred", object(), cache_dir=tmp_path
-    )
+    first, first_hash, _ = get_parsed_job("Python required", object(), cache_dir=tmp_path)
+    second, second_hash, cached = get_parsed_job("Python preferred", object(), cache_dir=tmp_path)
     assert not cached
     assert first_hash != second_hash
     assert first != second
@@ -117,9 +111,7 @@ def test_refresh_reparses_and_overwrites_cache(tmp_path, parser):
     assert not cached
     assert refreshed_hash == fingerprint
     assert len(parser) == 2
-    assert json.loads(cache_path.read_text())["parsed_job"] == parsed.model_dump(
-        mode="json"
-    )
+    assert json.loads(cache_path.read_text())["parsed_job"] == parsed.model_dump(mode="json")
 
 
 @pytest.mark.parametrize("refresh", [False, True])
@@ -211,8 +203,6 @@ def test_parse_failure_is_not_cached(tmp_path, monkeypatch):
 
 def test_creates_missing_cache_directory(tmp_path, parser):
     cache_dir = tmp_path / "nested" / "job-requirements"
-    _, fingerprint, cached = get_parsed_job(
-        "Python required", object(), cache_dir=cache_dir
-    )
+    _, fingerprint, cached = get_parsed_job("Python required", object(), cache_dir=cache_dir)
     assert not cached
     assert (cache_dir / f"{fingerprint}.json").is_file()

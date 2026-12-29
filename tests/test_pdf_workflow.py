@@ -31,11 +31,7 @@ def pdf(tmp_path):
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
         b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Length "
-        + str(len(stream)).encode()
-        + b" >>\nstream\n"
-        + stream
-        + b"\nendstream",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
     ]
     content = b"%PDF-1.4\n"
     offsets = []
@@ -46,9 +42,7 @@ def pdf(tmp_path):
     content += b"xref\n0 6\n0000000000 65535 f \n"
     for offset in offsets:
         content += f"{offset:010} 00000 n \n".encode()
-    content += (
-        f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{startxref}\n%%EOF\n"
-    ).encode()
+    content += (f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{startxref}\n%%EOF\n").encode()
     path = tmp_path / "cv.pdf"
     path.write_bytes(content)
     return path
@@ -101,8 +95,9 @@ def test_pdf_import_rejects_empty_visible_section(pdf, source, monkeypatch):
     monkeypatch.setattr(
         cv_parser,
         "extract_text",
-        lambda path: "Example Candidate\nExperience\nEngineer at Example Co\n"
-        "2024\nBuilt Python pipelines.",
+        lambda path: (
+            "Example Candidate\nExperience\nEngineer at Example Co\n2024\nBuilt Python pipelines."
+        ),
     )
     with pytest.raises(ValueError, match="omitted the experience section"):
         load_cv(pdf, llm=responder(source.model_copy(update={"experience": []})))
@@ -163,13 +158,9 @@ def test_cli_pdf_to_pdf_with_pdf_job(pdf, source, monkeypatch, tmp_path, capsys)
         calls.append((cv, job, llm))
         return cv.model_copy(update={"summary": "Engineer"}), TailoringReport()
 
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: imported
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: imported)
     monkeypatch.setattr(cv_tailoring, "tailor_with_report", tailor)
-    monkeypatch.setattr(
-        cv_generator, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(cv_generator, "write_pdf", lambda latex, path: path.write_text(latex))
     cli.main(
         [
             "generate",
@@ -184,9 +175,7 @@ def test_cli_pdf_to_pdf_with_pdf_job(pdf, source, monkeypatch, tmp_path, capsys)
     )
     assert output.exists()
     assert calls == [(source, cv_parser.extract_text(pdf), imported)]
-    assert (
-        CV.model_validate_json(output.with_suffix(".source.json").read_text()) == source
-    )
+    assert CV.model_validate_json(output.with_suffix(".source.json").read_text()) == source
     exported = CV.model_validate_json(output.with_suffix(".json").read_text())
     assert exported.summary == "Engineer"
     report = json.loads(output.with_suffix(".report.json").read_text())
@@ -194,9 +183,7 @@ def test_cli_pdf_to_pdf_with_pdf_job(pdf, source, monkeypatch, tmp_path, capsys)
     assert "Review the imported source JSON" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "source_name", ["cv.pdf", "cv.json", "cv.tex", "cv.report.json"]
-)
+@pytest.mark.parametrize("source_name", ["cv.pdf", "cv.json", "cv.tex", "cv.report.json"])
 def test_cli_cannot_overwrite_input(tmp_path, source_name):
     with pytest.raises(SystemExit) as exc:
         cli.main(
@@ -241,9 +228,7 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
     from assistant import generic_cv
 
     output = tmp_path / "generated.pdf"
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: responder(source)
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: responder(source))
     monkeypatch.setattr(
         cv_tailoring,
         "polish_with_report",
@@ -254,6 +239,7 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
         "write_pdf",
         Mock(side_effect=FileNotFoundError("Compiler unavailable")),
     )
+
     def export(cv, report, path, settings, **kwargs):
         cv_generator.write_pdf("", path)
         return cv, settings, 1
@@ -263,9 +249,7 @@ def test_imported_source_remains_available_if_pdf_compilation_fails(
         cli.main(["generate", "--cv", str(pdf), "--output", str(output)])
     assert exc.value.code == 1
     assert "Compiler unavailable" in capsys.readouterr().err
-    assert (
-        CV.model_validate_json(output.with_suffix(".source.json").read_text()) == source
-    )
+    assert CV.model_validate_json(output.with_suffix(".source.json").read_text()) == source
     assert not output.exists()
     assert not output.with_suffix(".report.json").exists()
 
@@ -355,16 +339,12 @@ def test_ingestion_indexes_cv_and_jobs_with_source_labels(pdf, tmp_path, monkeyp
 def test_invalid_ingestion_input_does_not_clear_index(pdf, tmp_path, monkeypatch):
     from assistant import vector_store
 
-    monkeypatch.setattr(
-        vector_store, "clear_db", lambda: pytest.fail("Cleared existing index")
-    )
+    monkeypatch.setattr(vector_store, "clear_db", lambda: pytest.fail("Cleared existing index"))
     with pytest.raises(FileNotFoundError):
         ingest_data.index_documents(pdf, [tmp_path / "missing.txt"])
 
 
-def test_ingestion_default_jobs_include_only_supported_documents(
-    pdf, tmp_path, monkeypatch
-):
+def test_ingestion_default_jobs_include_only_supported_documents(pdf, tmp_path, monkeypatch):
     from assistant import vector_store
 
     jobs = tmp_path / "job_descriptions"
@@ -438,9 +418,7 @@ def test_chat_uses_shared_model_and_source_labels(monkeypatch):
     monkeypatch.setattr(
         rag_chain,
         "local_llm",
-        lambda model, **kwargs: RunnableLambda(
-            lambda prompt: prompts.append(prompt) or model
-        ),
+        lambda model, **kwargs: RunnableLambda(lambda prompt: prompts.append(prompt) or model),
     )
     assert rag_chain.MODEL == cv_generator.MODEL
     assert rag_chain.ask("What is required?", model="custom-model") == "custom-model"

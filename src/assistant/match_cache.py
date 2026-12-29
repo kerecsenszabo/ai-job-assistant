@@ -62,12 +62,8 @@ def get_cached_matches(
         match_job,
     )
 
-    if missing := next(
-        (item.id for item in job.requirements if not item.criteria), None
-    ):
-        raise ValueError(
-            f"{missing} has no criteria; reparse the job with --refresh-job-analysis."
-        )
+    if missing := next((item.id for item in job.requirements if not item.criteria), None):
+        raise ValueError(f"{missing} has no criteria; reparse the job with --refresh-job-analysis.")
     if cache_dir is not None and (model_identity is None or not model_identity.strip()):
         raise ValueError(
             "Matching cache requires model_identity containing the model name, "
@@ -105,8 +101,7 @@ def get_cached_matches(
             cached = None
         except UnicodeDecodeError as exc:
             raise ValueError(
-                f"Invalid matching cache {cache_path}; "
-                "rerun with --refresh-matching to replace it."
+                f"Invalid matching cache {cache_path}; rerun with --refresh-matching to replace it."
             ) from exc
         if cached is not None:
             try:
@@ -117,13 +112,11 @@ def get_cached_matches(
                 validated = checked_matches(stored, job.requirements, evidence)
                 corrected = enforce_match_rules(job.requirements, validated, evidence)
                 # Rule-adjustment history is not idempotent; decisions must be.
-                for original, current in zip(validated, corrected):
-                    if original.model_dump(
+                for original, current in zip(validated, corrected, strict=False):
+                    if original.model_dump(exclude={"rule_adjustments"}) != current.model_dump(
                         exclude={"rule_adjustments"}
-                    ) != current.model_dump(exclude={"rule_adjustments"}):
-                        raise ValueError(
-                            "Cached decisions violate deterministic match rules."
-                        )
+                    ):
+                        raise ValueError("Cached decisions violate deterministic match rules.")
                 if validated != stored.matches:
                     raise ValueError("Cached matches require structural normalization.")
             except ValueError as exc:
@@ -134,9 +127,7 @@ def get_cached_matches(
             return validated, fingerprint, True
 
     match_options = {"retries": retries} if retries else {}
-    proposed = (
-        match_job(llm, job, evidence, **match_options) if job.requirements else []
-    )
+    proposed = match_job(llm, job, evidence, **match_options) if job.requirements else []
     validated = checked_matches(
         Matches.model_validate({"matches": proposed}, strict=True),
         job.requirements,

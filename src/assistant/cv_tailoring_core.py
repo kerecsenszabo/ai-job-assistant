@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Callable, Literal, TypeVar
+from collections.abc import Callable
+from typing import Literal, TypeVar
 
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
@@ -12,11 +13,9 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from assistant.cv_generator import (
-    CLIENT_PREFIX,
     CV,
-    TailorDiagnostics,
-    structured_llm,
     llm_supports_structured_output,
+    structured_llm,
 )
 from assistant.performance import (
     RunPerformance,
@@ -192,7 +191,7 @@ class TailoringReport(StrictModel):
     performance: RunPerformance = Field(default_factory=RunPerformance)
 
 
-def request(
+def request[ResponseModel: BaseModel](
     llm: Runnable,
     schema: type[ResponseModel],
     instruction: str,
@@ -206,9 +205,7 @@ def request(
 ) -> ResponseModel:
     if retries < 0:
         raise ValueError("Model retries cannot be negative.")
-    output_schema = (
-        json_schema if json_schema is not None else schema.model_json_schema()
-    )
+    output_schema = json_schema if json_schema is not None else schema.model_json_schema()
     prompt = ChatPromptTemplate.from_messages(
         [
             (
@@ -230,10 +227,10 @@ def request(
     )
     constrained = (
         llm.bind(format=json_schema)
-        if json_schema is not None
-        and llm_supports_structured_output(llm)
+        if json_schema is not None and llm_supports_structured_output(llm)
         else structured_llm(llm, schema)
     )
+
     def capture_usage(message):
         record_model_usage(
             getattr(message, "usage_metadata", None),
@@ -246,13 +243,8 @@ def request(
         try:
             with measure_model_call(stage, attempt=i + 1):
                 response = (
-                    prompt
-                    | constrained
-                    | RunnableLambda(capture_usage)
-                    | StrOutputParser()
-                ).invoke(
-                    {"data": json.dumps(data, ensure_ascii=True)}
-                )
+                    prompt | constrained | RunnableLambda(capture_usage) | StrOutputParser()
+                ).invoke({"data": json.dumps(data, ensure_ascii=True)})
             if raw_response_callback is not None:
                 raw_response_callback(response)
             if not response.strip():
@@ -273,9 +265,7 @@ def request(
             if isinstance(exc, EmptyModelResponseError):
                 raise
             if i == attempts - 1:
-                message = (
-                    f"The language model returned invalid {schema.__name__} JSON: "
-                )
+                message = f"The language model returned invalid {schema.__name__} JSON: "
                 if isinstance(exc, ValidationError):
                     message += "; ".join(
                         f"{'.'.join(map(str, error['loc'])) or '$'}: {error['msg']}"
@@ -293,9 +283,7 @@ def source_evidence(cv: CV) -> list[EvidenceItem]:
         values = [cv.summary] if section == "summary" else getattr(cv, section)
         for index, text in enumerate(values):
             if text.strip():
-                evidence.append(
-                    EvidenceItem(id=f"{section}/{index}", section=section, text=text)
-                )
+                evidence.append(EvidenceItem(id=f"{section}/{index}", section=section, text=text))
     for index, language in enumerate(cv.languages):
         evidence.append(
             EvidenceItem(
@@ -305,9 +293,7 @@ def source_evidence(cv: CV) -> list[EvidenceItem]:
             )
         )
     for role_index, role in enumerate(cv.experience):
-        role_context = json.dumps(
-            role.model_dump(exclude={"bullets"}), ensure_ascii=True
-        )
+        role_context = json.dumps(role.model_dump(exclude={"bullets"}), ensure_ascii=True)
         evidence.append(
             EvidenceItem(
                 id=f"experience/{role_index}",

@@ -17,9 +17,7 @@ def main(argv: list[str] | None = None) -> None:
         prog="job-assistant diagnose-cloud",
         description="Send one tiny prompt and display Ollama Cloud's raw response.",
     )
-    parser.add_argument(
-        "--model", default=default_model("cloud"), help="Ollama Cloud model"
-    )
+    parser.add_argument("--model", default=default_model("cloud"), help="Ollama Cloud model")
     parser.add_argument(
         "--job",
         help="Send the first actual job-parsing batch from this description (one call)",
@@ -65,9 +63,7 @@ def main(argv: list[str] | None = None) -> None:
 
     payload = {
         "model": args.model,
-        "messages": [
-            {"role": "user", "content": 'Reply with exactly this JSON: {"ok":true}'}
-        ],
+        "messages": [{"role": "user", "content": 'Reply with exactly this JSON: {"ok":true}'}],
         "stream": False,
         "options": {"temperature": 0, "num_predict": 64},
     }
@@ -91,4 +87,3 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[truncated; total response size: {len(body)} characters]")
     if response.is_error:
         sys.exit(1)
-

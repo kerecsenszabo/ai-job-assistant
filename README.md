@@ -1,5 +1,8 @@
 # AI Job Assistant
 
+[![CI](https://github.com/kerecsenszabo/ai-job-assistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kerecsenszabo/ai-job-assistant/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Generate and tailor two-page CVs from a PDF or JSON source, chat with your CV
 and job descriptions, and compare available LLMs. Generation uses Ollama Cloud
 with DeepSeek by default. Select `--provider local` to run a local model instead.
@@ -133,3 +136,13 @@ Chat state lives in Lifemem under `~/.lifemem/` (override with `LIFEMEM_HOME`).
 - [Example CV schema](data/cv.example.json)
 
 Run `uv run pytest` for the test suite.
+
+## Governance and transparency
+
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+- [Transparency](TRANSPARENCY.md): who built what, with which model, and what was verified
+- [Lifemem](https://github.com/kerecsenszabo/lifemem): personal memory, MCP and document KB
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

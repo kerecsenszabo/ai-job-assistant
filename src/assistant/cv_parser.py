@@ -13,9 +13,7 @@ CHUNK_OVERLAP = 100  # overlap between consecutive chunks
 def extract_text(pdf_path: Path) -> str:
     """Extract full text from a PDF file."""
     if not pdf_path.exists():
-        raise FileNotFoundError(
-            f"CV not found at {pdf_path}\n" "→ Copy your CV PDF to data/cv.pdf"
-        )
+        raise FileNotFoundError(f"CV not found at {pdf_path}\n→ Copy your CV PDF to data/cv.pdf")
     with pdfplumber.open(pdf_path) as pdf:
         pages = [page.extract_text() or "" for page in pdf.pages]
     text = "\n\n".join(pages)
@@ -39,14 +37,10 @@ def read_document(path: Path) -> str:
     return text
 
 
-def chunk_text(
-    text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP
-) -> list[str]:
+def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     """Split text into overlapping chunks."""
     if chunk_size <= 0 or not 0 <= overlap < chunk_size:
-        raise ValueError(
-            "Chunk size must be positive and overlap smaller than chunk size."
-        )
+        raise ValueError("Chunk size must be positive and overlap smaller than chunk size.")
     chunks = []
     start = 0
     while start < len(text):

@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field
-from assistant.cv_generator import CV
 import json
+
+from assistant.cv_generator import CV
 
 
 def test_schema():

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.14
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Privacy scan (no personal data or secrets in tracked files)
+        run: uv run python scripts/privacy_scan.py
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.14
+      - run: uv run pytest
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python 3.14
+      - run: uv build
+      - name: Smoke-test the wheel and CLI
+        run: |
+          uv run job-assistant --version
+          uv run job-assistant --help >/dev/null
+          uv run python -c "import assistant; print(assistant.__version__)"

@@ -48,9 +48,7 @@ from assistant import chat, cli
         ("benchmark", "assistant.model_benchmark", ["--help"]),
     ],
 )
-def test_unified_commands_forward_arguments_unchanged(
-    monkeypatch, command, module, arguments
-):
+def test_unified_commands_forward_arguments_unchanged(monkeypatch, command, module, arguments):
     handler = Mock()
     imports = []
     monkeypatch.setattr(
@@ -64,9 +62,7 @@ def test_unified_commands_forward_arguments_unchanged(
 
 
 def test_main_help_does_not_import_workflows(monkeypatch, capsys):
-    monkeypatch.setattr(
-        cli, "import_module", lambda name: pytest.fail("Imported workflow")
-    )
+    monkeypatch.setattr(cli, "import_module", lambda name: pytest.fail("Imported workflow"))
     with pytest.raises(SystemExit) as exc:
         cli.main(["--help"])
     assert exc.value.code == 0
@@ -91,9 +87,7 @@ def test_command_is_required_and_valid(arguments):
 )
 def test_user_errors_are_reported_without_traceback(monkeypatch, capsys, error):
     handler = Mock(side_effect=error)
-    monkeypatch.setattr(
-        cli, "import_module", lambda name: SimpleNamespace(main=handler)
-    )
+    monkeypatch.setattr(cli, "import_module", lambda name: SimpleNamespace(main=handler))
     with pytest.raises(SystemExit) as exc:
         cli.main(["generate"])
     assert exc.value.code == 1
@@ -102,9 +96,7 @@ def test_user_errors_are_reported_without_traceback(monkeypatch, capsys, error):
 
 def test_unexpected_errors_are_not_hidden(monkeypatch):
     handler = Mock(side_effect=RuntimeError("Unexpected failure"))
-    monkeypatch.setattr(
-        cli, "import_module", lambda name: SimpleNamespace(main=handler)
-    )
+    monkeypatch.setattr(cli, "import_module", lambda name: SimpleNamespace(main=handler))
     with pytest.raises(RuntimeError, match="Unexpected failure"):
         cli.main(["generate"])
 
@@ -155,15 +147,11 @@ def test_chat_queries_lifemem_and_opens_session(monkeypatch, chat_dependencies):
     questions = iter(["What does the job require?", "exit"])
     monkeypatch.setattr(chat.Prompt, "ask", lambda *args: next(questions))
     chat.main(["--model", "chosen-model"])
-    ask.assert_called_once_with(
-        "What does the job require?", model="chosen-model", cloud=True
-    )
+    ask.assert_called_once_with("What does the job require?", model="chosen-model", cloud=True)
 
 
 @pytest.mark.parametrize("interrupt", [EOFError, KeyboardInterrupt])
-def test_chat_exits_cleanly_on_terminal_interrupt(
-    monkeypatch, chat_dependencies, interrupt
-):
+def test_chat_exits_cleanly_on_terminal_interrupt(monkeypatch, chat_dependencies, interrupt):
     ask = chat_dependencies
     monkeypatch.setattr(chat.Prompt, "ask", Mock(side_effect=interrupt))
     cli.main(["chat"])

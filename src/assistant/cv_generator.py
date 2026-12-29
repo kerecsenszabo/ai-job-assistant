@@ -22,7 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from assistant.model_config import (
     CLOUD_DEFAULT_MODEL,
-    LOCAL_DEFAULT_MODEL,
     add_model_arguments,
     resolve_model_selection,
 )
@@ -94,9 +93,7 @@ class TailorDiagnostics:
     report: TailoringReport | None = None
 
 
-def local_llm(
-    model: str, *, num_predict: int | None = None, cloud: bool = False
-) -> ChatOllama:
+def local_llm(model: str, *, num_predict: int | None = None, cloud: bool = False) -> ChatOllama:
     """Local LLM with room for a full CV round-trip.
 
     Uses the chat endpoint, and leaves reasoning at the model default for
@@ -283,11 +280,7 @@ def _normalize_source_cv(data: object) -> object:
         ):
             newest = dict(adapted[0])
             bullets = list(newest.get("bullets") or [])
-            seen = {
-                " ".join(text.split()).casefold()
-                for text in bullets
-                if isinstance(text, str)
-            }
+            seen = {" ".join(text.split()).casefold() for text in bullets if isinstance(text, str)}
             for value in website["ai_engineering"]:
                 if not isinstance(value, str) or not value.strip():
                     continue
@@ -404,9 +397,7 @@ def unsupported_terms(text: str, source: str) -> list[str]:
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         for position, match in enumerate(TERM.finditer(sentence)):
             word = match.group()
-            notable = any(c.isupper() for c in word[1:]) or (
-                position > 0 and word[0].isupper()
-            )
+            notable = any(c.isupper() for c in word[1:]) or (position > 0 and word[0].isupper())
             if notable and word.casefold() not in known:
                 terms.append(word)
     return list(dict.fromkeys(terms))
@@ -473,9 +464,7 @@ def escape_latex(value: str) -> str:
 def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
     """Render a CV to a compact, ATS-friendly LaTeX document."""
     contact = " | ".join(
-        escape_latex(value)
-        for value in [cv.email, cv.phone, cv.location, *cv.links]
-        if value
+        escape_latex(value) for value in [cv.email, cv.phone, cv.location, *cv.links] if value
     )
     lines = [
         rf"\documentclass[{page_settings.font_size}pt,{page_settings.paper_size}paper]{{article}}",
@@ -508,10 +497,7 @@ def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
         lines += [
             r"\section*{Languages}",
             escape_latex(
-                ", ".join(
-                    f"{language.name}: {language.proficiency}"
-                    for language in cv.languages
-                )
+                ", ".join(f"{language.name}: {language.proficiency}" for language in cv.languages)
             ),
         ]
     if cv.education:
@@ -525,9 +511,7 @@ def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
         lines.append(r"\section*{Publications}")
         for item in cv.publications:
             details_parts = [
-                escape_latex(value)
-                for value in [item.authors, item.date, item.publisher]
-                if value
+                escape_latex(value) for value in [item.authors, item.date, item.publisher] if value
             ]
             if item.doi:
                 doi = escape_latex(item.doi)
@@ -543,9 +527,7 @@ def to_latex(cv: CV, *, page_settings: PageSettings = PageSettings()) -> str:
         lines.append(r"\section*{Certifications}")
         for item in cv.certifications:
             details = " -- ".join(
-                escape_latex(value)
-                for value in [item.issuer, item.date, item.url]
-                if value
+                escape_latex(value) for value in [item.issuer, item.date, item.url] if value
             )
             lines.append(
                 rf"\noindent\textbf{{{escape_latex(item.name)}}}"
@@ -560,8 +542,7 @@ def write_pdf(latex: str, output: Path) -> Path:
     executable = shutil.which("pdflatex") or shutil.which("tectonic")
     if executable is None:
         raise RuntimeError(
-            "A LaTeX compiler is required to create a PDF. "
-            "Install MacTeX (pdflatex) or Tectonic."
+            "A LaTeX compiler is required to create a PDF. Install MacTeX (pdflatex) or Tectonic."
         )
     output.parent.mkdir(parents=True, exist_ok=True)
     tex_path = output.with_suffix(".tex")
@@ -598,8 +579,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="job-assistant generate",
         description=(
-            "Generate a two-page profile-targeted CV from a PDF or JSON CV, "
-            "or tailor it to a job."
+            "Generate a two-page profile-targeted CV from a PDF or JSON CV, or tailor it to a job."
         ),
     )
     parser.add_argument(
@@ -617,10 +597,7 @@ def main(argv: list[str] | None = None) -> None:
         "--profile",
         choices=tuple(PROFILE_REGISTRY),
         default=None,
-        help=(
-            "Target profile for CVs generated without --job "
-            "(default: generic-ml)"
-        ),
+        help=("Target profile for CVs generated without --job (default: generic-ml)"),
     )
     parser.add_argument("--output", type=Path, required=True, help="Output PDF path")
     add_model_arguments(parser)
@@ -736,9 +713,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.job is not None:
         matching_cache = None if args.no_matching_cache else args.matching_cache
         identity = (
-            local_model_identity(llm, cloud=args.cloud)
-            if matching_cache is not None
-            else None
+            local_model_identity(llm, cloud=args.cloud) if matching_cache is not None else None
         )
         rubric = (
             ScoringRubric.model_validate_json(args.rubric.read_text(encoding="utf-8"))
@@ -758,15 +733,11 @@ def main(argv: list[str] | None = None) -> None:
             retries=args.retries,
         )
     else:
-        cv, report = polish_with_report(
-            cv, llm, profile=selected_profile, retries=args.retries
-        )
+        cv, report = polish_with_report(cv, llm, profile=selected_profile, retries=args.retries)
     report.performance.total_model_calls += import_performance.total_model_calls
     report.performance.stage_seconds.update(import_performance.stage_seconds)
     report.performance.stage_model_calls.update(import_performance.stage_model_calls)
-    report.performance.stage_model_seconds.update(
-        import_performance.stage_model_seconds
-    )
+    report.performance.stage_model_seconds.update(import_performance.stage_model_seconds)
     export_started = time.perf_counter()
     page_settings = PageSettings(args.paper_size, page_font_size, page_margin_cm)
     if generic_mode:
@@ -782,9 +753,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     else:
         write_pdf(to_latex(cv, page_settings=page_settings), args.output)
-    args.output.with_suffix(".json").write_text(
-        cv.model_dump_json(indent=2), encoding="utf-8"
-    )
+    args.output.with_suffix(".json").write_text(cv.model_dump_json(indent=2), encoding="utf-8")
     report_path = args.output.with_suffix(".report.json")
     report.performance.stage_seconds["export"] = time.perf_counter() - export_started
     report.performance.total_seconds = time.perf_counter() - started
@@ -793,9 +762,7 @@ def main(argv: list[str] | None = None) -> None:
         from assistant import lifemem_kb
 
         try:
-            registered = lifemem_kb.register_artifact(
-                report_path, args.job.stem, args.output.stem
-            )
+            registered = lifemem_kb.register_artifact(report_path, args.job.stem, args.output.stem)
             if registered is not None:
                 print(
                     "Lifemem: registered CV report "
@@ -813,11 +780,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(
             "Matching analysis: "
-            + (
-                "reused cached results."
-                if report.matching_analysis_cached
-                else "computed."
-            )
+            + ("reused cached results." if report.matching_analysis_cached else "computed.")
         )
         match = (
             f"{report.match_percent:.1f}%"
@@ -845,7 +808,4 @@ def main(argv: list[str] | None = None) -> None:
         f"{report.performance.total_model_calls} model call(s)"
     )
     for stage, calls in report.performance.stage_model_calls.items():
-        print(
-            f"  {stage}: {calls} call(s), "
-            f"{report.performance.stage_model_seconds[stage]:.1f}s"
-        )
+        print(f"  {stage}: {calls} call(s), {report.performance.stage_model_seconds[stage]:.1f}s")

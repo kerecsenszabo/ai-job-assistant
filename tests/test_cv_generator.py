@@ -11,9 +11,7 @@ from assistant.cv_tailoring import TailoringReport
 
 @pytest.fixture(autouse=True)
 def fake_model_identity(monkeypatch):
-    monkeypatch.setattr(
-        cv_generator, "local_model_identity", lambda llm, **kwargs: "fake-v1"
-    )
+    monkeypatch.setattr(cv_generator, "local_model_identity", lambda llm, **kwargs: "fake-v1")
 
 
 def test_latex_preserves_sections_and_escapes_text():
@@ -81,17 +79,13 @@ def test_cli_applies_page_settings_to_pdf(tmp_path, monkeypatch):
     source = tmp_path / "source.json"
     source.write_text(CV(name="Example").model_dump_json())
     output = tmp_path / "cv.pdf"
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(
         cv_tailoring,
         "polish_with_report",
         lambda cv, llm, **kwargs: (cv, TailoringReport()),
     )
-    monkeypatch.setattr(
-        generic_cv, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(generic_cv, "write_pdf", lambda latex, path: path.write_text(latex))
     monkeypatch.setattr(generic_cv, "pdf_page_count", lambda path: 1)
     cli.main(
         [
@@ -198,9 +192,7 @@ def test_latex_adds_space_between_work_experiences():
     assert latex.count(r"\vspace{0.45em}") == len(cv.experience) - 1
 
 
-def test_cli_writes_separate_report_not_match_score_in_cv(
-    tmp_path, monkeypatch, capsys
-):
+def test_cli_writes_separate_report_not_match_score_in_cv(tmp_path, monkeypatch, capsys):
     from assistant import cv_tailoring
 
     source = tmp_path / "source.json"
@@ -214,9 +206,7 @@ def test_cli_writes_separate_report_not_match_score_in_cv(
         warnings=["A rewrite was rejected."],
         unresolved_eligibility_ids=["requirement/0"],
     )
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(
         cv_tailoring,
         "tailor_with_report",
@@ -258,9 +248,7 @@ def test_cli_general_cv_also_writes_rewrite_audit(tmp_path, monkeypatch):
     source.write_text(CV(name="Example").model_dump_json())
     output = tmp_path / "cv.pdf"
     cache_dir = tmp_path / "unused-job-cache"
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(
         cv_tailoring,
         "polish_with_report",
@@ -269,9 +257,7 @@ def test_cli_general_cv_also_writes_rewrite_audit(tmp_path, monkeypatch):
             TailoringReport(label="General-purpose CV rewrite audit"),
         ),
     )
-    monkeypatch.setattr(
-        generic_cv, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(generic_cv, "write_pdf", lambda latex, path: path.write_text(latex))
     monkeypatch.setattr(generic_cv, "pdf_page_count", lambda path: 1)
     cli.main(
         [
@@ -289,9 +275,7 @@ def test_cli_general_cv_also_writes_rewrite_audit(tmp_path, monkeypatch):
     assert r"\documentclass[11pt,a4paper]{article}" in output.read_text()
 
 
-def test_cli_passes_selected_profile_to_selection_and_packing(
-    tmp_path, monkeypatch
-):
+def test_cli_passes_selected_profile_to_selection_and_packing(tmp_path, monkeypatch):
     from assistant import cv_tailoring, generic_cv
 
     source = tmp_path / "source.json"
@@ -312,9 +296,7 @@ def test_cli_passes_selected_profile_to_selection_and_packing(
         path.write_text("rendered")
         return cv, settings, 1
 
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(cv_tailoring, "polish_with_report", polish)
     monkeypatch.setattr(generic_cv, "fit_generic_cv_to_pages", fit)
 
@@ -334,9 +316,7 @@ def test_cli_passes_selected_profile_to_selection_and_packing(
     assert {profile.id for _, profile in calls} == {"ml-engineering-pipelines"}
     report = json.loads(output.with_suffix(".report.json").read_text())
     assert report["profile_id"] == "ml-engineering-pipelines"
-    assert report["profile_name"] == (
-        "Machine Learning Engineer — Classical ML and Pipelines"
-    )
+    assert report["profile_name"] == ("Machine Learning Engineer — Classical ML and Pipelines")
     assert report["profile_fingerprint"] == calls[0][1].fingerprint()
 
 
@@ -382,19 +362,14 @@ def test_cli_exports_rewritten_experience_for_every_role(tmp_path, monkeypatch):
         ],
     )
     rewritten = {
-        "experience/0/groups/0": (
-            "Developed Python pipelines and updated SQL reports."
-        ),
-        "experience/1/groups/0": (
-            "Client A: provided support for a prototype."
-        ),
+        "experience/0/groups/0": ("Developed Python pipelines and updated SQL reports."),
+        "experience/1/groups/0": ("Client A: provided support for a prototype."),
     }
     responses = iter(
         [
             {
                 "bullets": {
-                    sid: {"source_ids": [sid], "text": text}
-                    for sid, text in rewritten.items()
+                    sid: {"source_ids": [sid], "text": text} for sid, text in rewritten.items()
                 },
                 "summary_sentences": [],
             },
@@ -413,12 +388,8 @@ def test_cli_exports_rewritten_experience_for_every_role(tmp_path, monkeypatch):
     source = tmp_path / "source.json"
     source.write_text(cv.model_dump_json())
     output = tmp_path / "cv.pdf"
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: llm
-    )
-    monkeypatch.setattr(
-        generic_cv, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: llm)
+    monkeypatch.setattr(generic_cv, "write_pdf", lambda latex, path: path.write_text(latex))
     monkeypatch.setattr(generic_cv, "pdf_page_count", lambda path: 1)
     cli.main(
         [
@@ -437,30 +408,21 @@ def test_cli_exports_rewritten_experience_for_every_role(tmp_path, monkeypatch):
     ]
     for text in rewritten.values():
         assert text in output.read_text()
-    assert exported.model_dump(exclude={"experience"}) == cv.model_dump(
-        exclude={"experience"}
-    )
+    assert exported.model_dump(exclude={"experience"}) == cv.model_dump(exclude={"experience"})
     assert [role.model_dump(exclude={"bullets"}) for role in exported.experience] == [
         role.model_dump(exclude={"bullets"}) for role in cv.experience
     ]
     assert source.read_text() == cv.model_dump_json()
-    report = TailoringReport.model_validate_json(
-        output.with_suffix(".report.json").read_text()
-    )
-    bullet_rewrites = [
-        item for item in report.rewrites if item.target_id != "summary"
-    ]
+    report = TailoringReport.model_validate_json(output.with_suffix(".report.json").read_text())
+    bullet_rewrites = [item for item in report.rewrites if item.target_id != "summary"]
     assert len(bullet_rewrites) == 2
     assert all(
-        item.status == "accepted" and item.exported != item.original
-        for item in bullet_rewrites
+        item.status == "accepted" and item.exported != item.original for item in bullet_rewrites
     )
 
 
 @pytest.mark.parametrize("refresh", [False, True])
-def test_cli_passes_cache_options_and_displays_reuse(
-    tmp_path, monkeypatch, capsys, refresh
-):
+def test_cli_passes_cache_options_and_displays_reuse(tmp_path, monkeypatch, capsys, refresh):
     from assistant import cv_tailoring
 
     source = tmp_path / "source.json"
@@ -471,19 +433,13 @@ def test_cli_passes_cache_options_and_displays_reuse(
     cache_dir = tmp_path / "requirements"
     calls = []
 
-    def tailor(
-        cv, description, llm, *, rubric, job_cache, refresh_job_analysis, **kwargs
-    ):
+    def tailor(cv, description, llm, *, rubric, job_cache, refresh_job_analysis, **kwargs):
         calls.append((description, rubric, job_cache, refresh_job_analysis))
         return cv, TailoringReport(job_analysis_cached=not refresh)
 
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(cv_tailoring, "tailor_with_report", tailor)
-    monkeypatch.setattr(
-        cv_generator, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(cv_generator, "write_pdf", lambda latex, path: path.write_text(latex))
     args = [
         "generate",
         "--cv",
@@ -517,13 +473,9 @@ def test_cli_default_cache_directory(tmp_path, monkeypatch):
         calls.append(kwargs)
         return cv, TailoringReport()
 
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(cv_tailoring, "tailor_with_report", tailor)
-    monkeypatch.setattr(
-        cv_generator, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(cv_generator, "write_pdf", lambda latex, path: path.write_text(latex))
     cli.main(
         [
             "generate",
@@ -596,7 +548,7 @@ def test_tailor_cv_passes_optional_cache_settings(tmp_path, monkeypatch, opt_in)
                 "matching_cache": None,
                 "refresh_matching": False,
                 "model_identity": None,
-                    "model_name": "deepseek-v4.1-flash:1214",
+                "model_name": "deepseek-v4.1-flash:1214",
                 "retries": 0,
             },
         )
@@ -620,13 +572,9 @@ def test_cli_can_disable_matching_cache(tmp_path, monkeypatch):
         calls.append(kwargs)
         return cv, TailoringReport()
 
-    monkeypatch.setattr(
-        cv_generator, "local_llm", lambda model, **kwargs: object()
-    )
+    monkeypatch.setattr(cv_generator, "local_llm", lambda model, **kwargs: object())
     monkeypatch.setattr(cv_tailoring, "tailor_with_report", tailor)
-    monkeypatch.setattr(
-        cv_generator, "write_pdf", lambda latex, path: path.write_text(latex)
-    )
+    monkeypatch.setattr(cv_generator, "write_pdf", lambda latex, path: path.write_text(latex))
     monkeypatch.setattr(
         cv_generator,
         "local_model_identity",

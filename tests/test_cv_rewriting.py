@@ -27,9 +27,7 @@ def setup():
         summary="I build pipelines.",
         skills=["Python", "SQL"],
         experience=[
-            Experience(
-                company="Example Co", role="Engineer", dates="2024", bullets=ORIGINALS
-            )
+            Experience(company="Example Co", role="Engineer", dates="2024", bullets=ORIGINALS)
         ],
     )
     evidence = source_evidence(cv)
@@ -41,7 +39,8 @@ def setup():
 def proposal(texts=CHANGED):
     return {
         "bullets": {
-            sid: {"source_ids": [sid], "text": text} for sid, text in zip(IDS, texts)
+            sid: {"source_ids": [sid], "text": text}  # noqa: E501
+            for sid, text in zip(IDS, texts, strict=False)
         },
         "summary_sentences": [],
     }
@@ -50,8 +49,7 @@ def proposal(texts=CHANGED):
 def verdicts(ids=IDS):
     return {
         "verdicts": {
-            sid: {"status": "supported", "reason": "Supported by cited source."}
-            for sid in ids
+            sid: {"status": "supported", "reason": "Supported by cited source."} for sid in ids
         }
     }
 
@@ -81,9 +79,7 @@ def test_omitted_bullet_preserves_only_that_original(setup):
     assert result.experience[0].bullets == [CHANGED[0], ORIGINALS[1], CHANGED[2]]
     assert len(report.rewrites) == 3
     assert report.invalid_rewrite_response == json.dumps(draft)
-    assert "Missing bullet" in next(
-        a.reason for a in report.rewrites if a.target_id == IDS[1]
-    )
+    assert "Missing bullet" in next(a.reason for a in report.rewrites if a.target_id == IDS[1])
     assert calls[1][1]["format"]["properties"]["verdicts"]["required"] == [
         IDS[0],
         IDS[2],
@@ -104,7 +100,7 @@ def test_unkeyed_legacy_draft_cannot_export(setup):
     old_draft = {
         "sentences": [
             {"id": sid, "target_id": sid, "source_ids": [sid], "text": text}
-            for sid, text in zip(IDS, CHANGED)
+            for sid, text in zip(IDS, CHANGED, strict=False)
         ]
     }
     result, report, _, calls = run(setup, [old_draft])
@@ -172,9 +168,7 @@ def test_duplicate_json_review_key_degrades_only_that_candidate(setup):
 
 def test_legacy_list_review_cannot_export_changed_candidates(setup):
     review = {
-        "verdicts": [
-            {"id": sid, "status": "supported", "reason": "Supported."} for sid in IDS
-        ]
+        "verdicts": [{"id": sid, "status": "supported", "reason": "Supported."} for sid in IDS]
     }
     review["verdicts"].append(dict(review["verdicts"][0]))
     result, report, _, _ = run(setup, [proposal(), review])
@@ -186,16 +180,11 @@ def test_unchanged_bullets_need_no_review(setup):
     result, report, _, calls = run(setup, [proposal(ORIGINALS)])
     assert result.experience[0].bullets == ORIGINALS
     assert len(calls) == 1
-    assert all(
-        a.status == "accepted" and a.reason == "Unchanged source."
-        for a in report.rewrites
-    )
+    assert all(a.status == "accepted" and a.reason == "Unchanged source." for a in report.rewrites)
 
 
 def test_mechanical_rejections_happen_before_review_and_can_skip_it(setup):
-    draft = proposal(
-        ["Built 999 Python pipelines.", ORIGINALS[1], "Supported a prototype."]
-    )
+    draft = proposal(["Built 999 Python pipelines.", ORIGINALS[1], "Supported a prototype."])
     result, report, _, calls = run(setup, [draft])
     assert result.experience[0].bullets == ORIGINALS
     assert len(calls) == 1
@@ -226,9 +215,7 @@ def test_dynamic_schemas_require_exact_targets_and_citations(setup):
         assert sources["items"]["enum"] == [sid]
     summaries = schema["properties"]["summary_sentences"]
     assert summaries["maxItems"] == 6
-    assert set(summaries["items"]["properties"]["source_ids"]["items"]["enum"]) == {
-        *IDS
-    }
+    assert set(summaries["items"]["properties"]["source_ids"]["items"]["enum"]) == {*IDS}
     review = calls[1][1]["format"]["properties"]["verdicts"]
     assert review["required"] == IDS
     assert review["additionalProperties"] is False
@@ -268,16 +255,12 @@ def test_any_summary_sentence_failure_retains_whole_source_summary(setup, failur
     else:
         draft["summary_sentences"][1]["source_ids"] = ["unknown"]
         del review["verdicts"]["summary/1"]
-    result, report, diagnostics, _ = run(
-        setup, [draft, review], description="Python role"
-    )
+    result, report, diagnostics, _ = run(setup, [draft, review], description="Python role")
     assert result.summary == setup[0].summary
     assert result.experience[0].bullets == CHANGED
     summary_audits = [a for a in report.rewrites if a.target_id == "summary"]
     assert len(summary_audits) == 2
-    assert all(
-        a.exported == result.summary and a.status != "accepted" for a in summary_audits
-    )
+    assert all(a.exported == result.summary and a.status != "accepted" for a in summary_audits)
     assert diagnostics.summary_fallback
 
 
@@ -307,9 +290,7 @@ def test_fully_supported_summary_is_exported(setup):
 )
 def test_supported_summary_with_changed_voice_keeps_source(setup, text):
     draft = proposal(ORIGINALS)
-    draft["summary_sentences"] = [
-        {"id": "summary/0", "source_ids": [IDS[0]], "text": text}
-    ]
+    draft["summary_sentences"] = [{"id": "summary/0", "source_ids": [IDS[0]], "text": text}]
     result, report, diagnostics, _ = run(
         setup, [draft, verdicts(["summary/0"])], description="Python role"
     )
@@ -349,9 +330,7 @@ def test_mechanically_rejected_summary_falls_back_without_recovery(setup):
             "text": "I have 9+ years of Python experience.",
         },
     ]
-    result, report, diagnostics, calls = run(
-        setup, [draft], description="Python role"
-    )
+    result, report, diagnostics, calls = run(setup, [draft], description="Python role")
     assert result.summary == setup[0].summary
     assert result.experience[0].bullets == ORIGINALS
     assert diagnostics.summary_fallback
@@ -397,9 +376,7 @@ def test_transport_errors_propagate(setup, stage):
         "We developed Python pipelines.",
     ],
 )
-def test_first_person_experience_bullets_are_mechanically_rejected(
-    setup, first_person_bullet
-):
+def test_first_person_experience_bullets_are_mechanically_rejected(setup, first_person_bullet):
     draft = proposal([first_person_bullet, ORIGINALS[1], ORIGINALS[2]])
     result, report, _, calls = run(setup, [draft])
     assert result.experience[0].bullets == ORIGINALS

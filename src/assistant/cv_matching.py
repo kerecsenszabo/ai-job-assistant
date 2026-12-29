@@ -6,6 +6,7 @@ import json
 import re
 
 from langchain_core.runnables import Runnable
+
 from assistant.cv_generator import (
     CLIENT_PREFIX,
     CONTEXT_BULLETS,
@@ -45,18 +46,11 @@ def checked_matches(
     for match in matches.matches:
         if len(match.evidence_ids) != len(set(match.evidence_ids)):
             raise ModelOutputError("A requirement match repeats evidence IDs.")
-        if (
-            not (set(match.evidence_ids) | set(match.inspected_evidence_ids))
-            <= available
-        ):
+        if not (set(match.evidence_ids) | set(match.inspected_evidence_ids)) <= available:
             raise ModelOutputError("A requirement match cites nonexistent CV evidence.")
         if match.status in ("direct", "partial") and not match.evidence_ids:
-            raise ModelOutputError(
-                "A positive requirement match has no source evidence."
-            )
-        requirement = next(
-            item for item in requirements if item.id == match.requirement_id
-        )
+            raise ModelOutputError("A positive requirement match has no source evidence.")
+        requirement = next(item for item in requirements if item.id == match.requirement_id)
         criterion_ids = [item.criterion_id for item in match.criteria_matches]
         if len(criterion_ids) != len(set(criterion_ids)) or set(criterion_ids) != {
             item.id for item in requirement.criteria
@@ -64,18 +58,12 @@ def checked_matches(
             raise ModelOutputError("Matching must cover every criterion exactly once.")
         for criterion_match in match.criteria_matches:
             if (
-                len(criterion_match.evidence_ids)
-                != len(set(criterion_match.evidence_ids))
+                len(criterion_match.evidence_ids) != len(set(criterion_match.evidence_ids))
                 or not set(criterion_match.evidence_ids) <= available
             ):
                 raise ModelOutputError("A criterion match cites invalid CV evidence.")
-            if (
-                criterion_match.status in ("direct", "partial")
-                and not criterion_match.evidence_ids
-            ):
-                raise ModelOutputError(
-                    "A positive criterion match has no source evidence."
-                )
+            if criterion_match.status in ("direct", "partial") and not criterion_match.evidence_ids:
+                raise ModelOutputError("A positive criterion match has no source evidence.")
     by_id = {}
     for match in matches.matches:
         # Models sometimes cite inspected items when explaining a gap. These
@@ -84,9 +72,7 @@ def checked_matches(
             match = match.model_copy(
                 update={
                     "inspected_evidence_ids": list(
-                        dict.fromkeys(
-                            [*match.inspected_evidence_ids, *match.evidence_ids]
-                        )
+                        dict.fromkeys([*match.inspected_evidence_ids, *match.evidence_ids])
                     ),
                     "evidence_ids": [],
                 }
@@ -99,9 +85,7 @@ NEGATIVE_EVIDENCE = re.compile(
     r"\b(?:no experience|not (?:used|using|worked)|never (?:used|worked)|"
     r"without experience|lack(?:ing)? (?:experience|knowledge)|unfamiliar)\b"
 )
-NON_PRODUCTION = re.compile(
-    r"\b(?:non-production|not (?:in )?production|prototype only)\b"
-)
+NON_PRODUCTION = re.compile(r"\b(?:non-production|not (?:in )?production|prototype only)\b")
 LANGUAGE_PROFICIENCY = re.compile(
     r"\b(?:proficien(?:t|cy)|fluen(?:t|cy)|native|c[12]|professional working|"
     r"full professional)\b"
@@ -165,14 +149,13 @@ def explicit_criterion_match(
             if item.section == "role":
                 continue
             for clause in re.split(r"[.;\n]", item.text):
-                if not _mentions_criterion_option(
-                    clause, option
-                ) or NEGATIVE_EVIDENCE.search(normalized(clause)):
+                if not _mentions_criterion_option(clause, option) or NEGATIVE_EVIDENCE.search(
+                    normalized(clause)
+                ):
                     continue
                 if criterion.kind == "language":
-                    direct = (
-                        not criterion.proficiency
-                        or language_proficiency_supported(clause, option)
+                    direct = not criterion.proficiency or language_proficiency_supported(
+                        clause, option
                     )
                 elif criterion.production:
                     direct = (
@@ -189,11 +172,7 @@ def explicit_criterion_match(
         option_matches.append(
             (
                 option,
-                (
-                    "direct"
-                    if direct_ids
-                    else "partial" if partial_ids else "not_evidenced"
-                ),
+                ("direct" if direct_ids else "partial" if partial_ids else "not_evidenced"),
                 list(dict.fromkeys(direct_ids or partial_ids)),
             )
         )
@@ -207,15 +186,13 @@ def explicit_criterion_match(
         status = (
             "direct"
             if len(direct) == len(option_matches)
-            else "partial" if supported else "not_evidenced"
+            else "partial"
+            if supported
+            else "not_evidenced"
         )
-    source_ids = list(
-        dict.fromkeys(source_id for _, _, ids in chosen for source_id in ids)
-    )
+    source_ids = list(dict.fromkeys(source_id for _, _, ids in chosen for source_id in ids))
     if not supported:
-        explanation = (
-            "No explicit CV evidence for: " + ", ".join(criterion.options) + "."
-        )
+        explanation = "No explicit CV evidence for: " + ", ".join(criterion.options) + "."
     else:
         explanation = (
             f"{criterion.operator}-of options: "
@@ -223,13 +200,9 @@ def explicit_criterion_match(
             + "."
         )
     if criterion.production:
-        explanation += (
-            " Direct credit requires explicit production use in work experience."
-        )
+        explanation += " Direct credit requires explicit production use in work experience."
     if criterion.kind == "language":
-        explanation += (
-            " Communication or stakeholder work does not prove language proficiency."
-        )
+        explanation += " Communication or stakeholder work does not prove language proficiency."
     return CriterionMatch(
         criterion_id=criterion.id,
         status=status,
@@ -244,7 +217,7 @@ def enforce_match_rules(
     evidence: list[EvidenceItem],
 ) -> list[RequirementMatch]:
     result = []
-    for requirement, match in zip(requirements, matches):
+    for requirement, match in zip(requirements, matches, strict=False):
         if not requirement.criteria:
             result.append(match)
             continue
@@ -294,14 +267,16 @@ def enforce_match_rules(
             match.model_copy(
                 update={
                     "status": status,
-                    "evidence_ids": (
-                        source_ids if status in ("direct", "partial") else []
-                    ),
+                    "evidence_ids": (source_ids if status in ("direct", "partial") else []),
                     "criteria_matches": corrected,
                     "rule_adjustments": adjustments,
                     "explanation": " ".join(
                         f"{criterion.text}: {decision.status}. {decision.explanation}"
-                        for criterion, decision in zip(requirement.criteria, corrected)
+                        for criterion, decision in zip(
+                            requirement.criteria,
+                            corrected,
+                            strict=False,
+                        )
                     ),
                 }
             )
@@ -354,15 +329,12 @@ def retrieve_evidence(
         terms.update(RETRIEVAL_RELATED.get(term, set()))
     ranked = sorted(
         evidence,
-        key=lambda item: -(
-            len(terms & retrieval_terms(item.text))
-            + (0.25 if item.id in related_ids else 0)
+        key=lambda item: (
+            -(len(terms & retrieval_terms(item.text)) + (0.25 if item.id in related_ids else 0))
         ),
     )
     selected = [
-        item
-        for item in ranked
-        if terms & retrieval_terms(item.text) or item.id in related_ids
+        item for item in ranked if terms & retrieval_terms(item.text) or item.id in related_ids
     ][:6]
     if not selected:
         selected = [item for item in evidence if item.section == "summary"][:1]
@@ -395,29 +367,22 @@ def unkey_semantic_decisions(
                 payload = candidate
                 break
         if payload is None:
-            raise ModelOutputError(
-                "Semantic matching returned invalid JSON.", response
-            ) from exc
+            raise ModelOutputError("Semantic matching returned invalid JSON.", response) from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("decisions"), dict):
         return response
     for key, decision in payload["decisions"].items():
         criterion_id = (criterion_aliases or {}).get(key, key)
-        if not isinstance(decision, dict) or decision.get(
-            "criterion_id", criterion_id
-        ) not in (key, criterion_id):
-            raise ModelOutputError(
-                "A semantic decision has an inconsistent ID.", response
-            )
+        if not isinstance(decision, dict) or decision.get("criterion_id", criterion_id) not in (
+            key,
+            criterion_id,
+        ):
+            raise ModelOutputError("A semantic decision has an inconsistent ID.", response)
         decision["criterion_id"] = criterion_id
         if isinstance(decision.get("evidence_ids"), list):
+            if not all(isinstance(source_id, str) for source_id in decision["evidence_ids"]):
+                raise ModelOutputError("Semantic evidence IDs must be strings.", response)
             if not all(
-                isinstance(source_id, str) for source_id in decision["evidence_ids"]
-            ):
-                raise ModelOutputError(
-                    "Semantic evidence IDs must be strings.", response
-                )
-            if not all(
-                source_id in (evidence_aliases or {}).keys()
+                source_id in (evidence_aliases or {})
                 or source_id in (evidence_aliases or {}).values()
                 for source_id in decision["evidence_ids"]
             ):
@@ -433,7 +398,7 @@ def unkey_semantic_decisions(
             aliases = {**(criterion_aliases or {}), **(evidence_aliases or {})}
             decision["explanation"] = re.sub(
                 r"\b(?:c|e)\d+\b",
-                lambda match: aliases.get(match.group(), match.group()),
+                lambda match, aliases=aliases: aliases.get(match.group(), match.group()),
                 decision["explanation"],
             )
     payload["decisions"] = list(payload["decisions"].values())
@@ -451,14 +416,12 @@ def semantic_decisions(
         raise ValueError("Model retries cannot be negative.")
     criterion_aliases = {f"c{index}": task["id"] for index, task in enumerate(tasks)}
     originals = {item.id: item for items in candidates.values() for item in items}
-    evidence_aliases = {
-        f"e{index}": source_id for index, source_id in enumerate(originals)
-    }
+    evidence_aliases = {f"e{index}": source_id for index, source_id in enumerate(originals)}
     source_aliases = {source_id: alias for alias, source_id in evidence_aliases.items()}
     keyed = {}
     compact_tasks = []
-    for alias, task in zip(criterion_aliases, tasks):
-        criterion_id = task["id"]
+    for alias, task in zip(criterion_aliases, tasks, strict=False):
+        task["id"]
         schema = CriterionMatch.model_json_schema()
         schema["properties"].pop("criterion_id")
         schema["required"].remove("criterion_id")
@@ -495,11 +458,7 @@ def semantic_decisions(
     evidence = {
         alias: {
             "text": originals[source_id].text,
-            **(
-                {"context": originals[source_id].context}
-                if originals[source_id].context
-                else {}
-            ),
+            **({"context": originals[source_id].context} if originals[source_id].context else {}),
         }
         for alias, source_id in evidence_aliases.items()
     }
@@ -547,18 +506,13 @@ def semantic_decisions(
                     stage=stage,
                 )
                 ids = [item.criterion_id for item in response.decisions]
-                if len(set(ids)) != len(ids) or set(ids) != set(
-                    criterion_aliases.values()
-                ):
-                    raise ModelOutputError(
-                        "Semantic decisions must cover every criterion once."
-                    )
+                if len(set(ids)) != len(ids) or set(ids) != set(criterion_aliases.values()):
+                    raise ModelOutputError("Semantic decisions must cover every criterion once.")
                 corrected = []
                 for decision in response.decisions:
                     allowed = set(originals)
                     if not set(decision.evidence_ids) <= allowed or (
-                        decision.status in ("direct", "partial")
-                        and not decision.evidence_ids
+                        decision.status in ("direct", "partial") and not decision.evidence_ids
                     ):
                         raise ModelOutputError(
                             f"Semantic decision {decision.criterion_id} ({decision.status}) "
@@ -609,8 +563,7 @@ def semantic_decisions(
         alias: {
             "status": by_id[criterion_id].status,
             "evidence_ids": [
-                source_aliases[source_id]
-                for source_id in by_id[criterion_id].evidence_ids
+                source_aliases[source_id] for source_id in by_id[criterion_id].evidence_ids
             ],
             "explanation": by_id[criterion_id].explanation,
         }
@@ -638,9 +591,7 @@ def guard_semantic_decision(
     if decision.status != "direct":
         return decision
     quoted = normalized(criterion.text + " " + criterion.quote)
-    cited = normalized(
-        " ".join(item.text for item in evidence if item.id in decision.evidence_ids)
-    )
+    cited = normalized(" ".join(item.text for item in evidence if item.id in decision.evidence_ids))
     missing = [
         label
         for required, label, supported in SEMANTIC_ANCHORS
@@ -680,9 +631,7 @@ def match_job(
             if criterion.kind != "general"
         ]
         known.update((decision.criterion_id, decision) for decision in explicit)
-        related_ids = {
-            source_id for decision in explicit for source_id in decision.evidence_ids
-        }
+        related_ids = {source_id for decision in explicit for source_id in decision.evidence_ids}
         for criterion in requirement.criteria:
             if criterion.kind == "general":
                 selected = retrieve_evidence(criterion, evidence, related_ids)
@@ -700,9 +649,7 @@ def match_job(
         # already-resolved tools/languages against the complete CV.
         def assess_batch(batch: list[dict]) -> list[CriterionMatch]:
             ids = {item["id"] for item in batch}
-            selected = {
-                key: value for key, value in candidates.items() if key in ids
-            }
+            selected = {key: value for key, value in candidates.items() if key in ids}
             try:
                 return semantic_decisions(
                     llm,
@@ -729,10 +676,7 @@ def match_job(
 
         for offset in range(0, len(tasks), 12):
             batch = tasks[offset : offset + 12]
-            known.update(
-                (decision.criterion_id, decision)
-                for decision in assess_batch(batch)
-            )
+            known.update((decision.criterion_id, decision) for decision in assess_batch(batch))
     combined = [
         RequirementMatch(
             requirement_id=requirement.id,
@@ -762,17 +706,11 @@ def score_matches(
             "not_evidenced": 0,
             "unclear": 0,
         }
-        numerator = sum(
-            rubric.weight(item) * credits[by_id[item.id].status] for item in items
-        )
+        numerator = sum(rubric.weight(item) * credits[by_id[item.id].status] for item in items)
         return round(100 * numerator / sum(rubric.weight(item) for item in items), 1)
 
     return score(requirements), score(
-        [
-            item
-            for item in requirements
-            if item.importance in ("required", "eligibility")
-        ]
+        [item for item in requirements if item.importance in ("required", "eligibility")]
     )
 
 
@@ -820,11 +758,7 @@ def _select_role_bullets(
     # budget, use the same profile vocabulary as skill selection to include the
     # strongest remaining experience rather than stopping at the first match.
     fallback = sorted(
-        (
-            item
-            for item in items
-            if item.id not in chosen and fallback_scores.get(item.id, 0) > 0
-        ),
+        (item for item in items if item.id not in chosen and fallback_scores.get(item.id, 0) > 0),
         key=lambda item: (-fallback_scores[item.id], item.bullet_index or 0),
     )
     for item in fallback:
@@ -861,13 +795,11 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
             relevance[source_id] = relevance.get(source_id, 0) + (
                 report.rubric.weight(requirements[match.requirement_id]) * credit
             )
-    from assistant.generic_cv import GENERIC_ML_PROFILE, _role_relevance_score
     from assistant.cv_skills import select_job_skills
+    from assistant.generic_cv import GENERIC_ML_PROFILE, _role_relevance_score
 
     fallback_scores = {
-        item.id: _role_relevance_score(
-            item, GENERIC_ML_PROFILE.effective_term_weights
-        )
+        item.id: _role_relevance_score(item, GENERIC_ML_PROFILE.effective_term_weights)
         for item in report.evidence
         if item.section == "experience"
     }
@@ -880,9 +812,7 @@ def select_evidence(report: TailoringReport) -> list[EvidenceItem]:
     )
     selected = list(skill_selection.items)
     report.contextual_evidence_ids.extend(skill_selection.contextual_ids)
-    roles = sorted(
-        {item.role_index for item in report.evidence if item.section == "experience"}
-    )
+    roles = sorted({item.role_index for item in report.evidence if item.section == "experience"})
     role_count = len(roles)
     for role_position, role_index in enumerate(roles):
         items = [
